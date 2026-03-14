@@ -2,8 +2,6 @@
 
 A fully interactive B2B fintech product prototype for NBA salary cap intelligence. Built as a PM portfolio piece to showcase user segmentation, jobs-to-be-done framework, competitive analysis, and end-to-end B2B product design.
 
-**Live Demo:** [your-username.github.io/contract-iq](https://your-username.github.io/contract-iq)
-
 ---
 
 ## The Idea
