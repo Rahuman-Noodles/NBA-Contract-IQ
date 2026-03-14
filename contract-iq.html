@@ -1,0 +1,2317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Contract IQ — NBA Contract Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+
+:root{
+  --bg:        #07080F;
+  --surface:   #0B0D16;
+  --card:      #10131E;
+  --elevated:  #161A28;
+  --border:    #1E2438;
+  --border2:   #161A28;
+  --nba-red:   #E5173A;
+  --nba-red-h: #FF2448;
+  --nba-blue:  #2855B8;
+  --gold:      #F5BC30;
+  --teal:      #00DDB8;
+  --purple:    #7C3AED;
+  --purple2:   #A855F7;
+  --white:     #EEF2FF;
+  --muted:     #7A88A8;
+  --muted2:    #4A5570;
+  --green:     #22C55E;
+  --yellow:    #EAB308;
+  --red:       #EF4444;
+  --cap-line:  #E5173A;
+  --lux-line:  #F5BC30;
+  --glow-red:  rgba(229,23,58,0.35);
+  --glow-pur:  rgba(124,58,237,0.3);
+}
+
+html,body{height:100%;overflow:hidden;}
+body{
+  background:var(--bg);
+  color:var(--white);
+  font-family:'Barlow',sans-serif;
+  font-size:14px;
+}
+
+/* ── ambient mesh behind everything ── */
+body::before{
+  content:'';position:fixed;inset:0;
+  background:
+    radial-gradient(ellipse 60% 40% at 80% 10%, rgba(124,58,237,0.12) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 50% at 10% 80%, rgba(229,23,58,0.08) 0%, transparent 55%),
+    radial-gradient(ellipse 50% 30% at 50% 50%, rgba(40,85,184,0.07) 0%, transparent 60%);
+  pointer-events:none;z-index:0;
+}
+
+/* ══ GRAIN ══ */
+body::after{
+  content:'';position:fixed;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
+  pointer-events:none;z-index:9000;
+}
+
+/* ══ APP SHELL ══ */
+.app{display:grid;grid-template-rows:56px 1fr;height:100vh;}
+
+/* ══ TOPBAR ══ */
+.topbar{
+  background:rgba(11,13,22,0.95);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:0;
+  padding:0 1.25rem;
+  position:relative;
+  z-index:100;
+  backdrop-filter:blur(12px);
+  box-shadow:0 1px 0 rgba(124,58,237,0.15);
+}
+
+.logo{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:1.3rem;font-weight:900;
+  letter-spacing:0.04em;
+  color:var(--white);
+  margin-right:2rem;
+  flex-shrink:0;
+  display:flex;align-items:center;gap:0.4rem;
+}
+.logo-dot{
+  width:8px;height:8px;border-radius:50%;
+  background:var(--nba-red);
+  box-shadow:0 0 10px var(--glow-red), 0 0 20px var(--glow-red);
+  animation:logoPulse 2s ease-in-out infinite;
+}
+@keyframes logoPulse{0%,100%{box-shadow:0 0 8px var(--glow-red);}50%{box-shadow:0 0 16px var(--glow-red),0 0 32px rgba(229,23,58,0.2);}}
+
+/* NL Query bar */
+.query-wrap{
+  flex:1;
+  max-width:580px;
+  position:relative;
+  margin-right:auto;
+}
+.query-input{
+  width:100%;
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:6px;
+  padding:0.5rem 2.8rem 0.5rem 0.9rem;
+  color:var(--white);
+  font-family:'DM Mono',monospace;
+  font-size:0.75rem;
+  outline:none;
+  transition:border-color 0.2s,box-shadow 0.2s;
+}
+.query-input::placeholder{color:var(--muted2);}
+.query-input:focus{border-color:var(--nba-red);box-shadow:0 0 0 2px rgba(201,8,42,0.15);}
+.query-submit{
+  position:absolute;right:8px;top:50%;transform:translateY(-50%);
+  background:var(--nba-red);border:none;border-radius:4px;
+  width:24px;height:24px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  color:white;font-size:0.8rem;
+  transition:background 0.15s,transform 0.1s;
+}
+.query-submit:hover{background:var(--nba-red-h);transform:translateY(-50%) scale(1.08);}
+
+.topbar-actions{display:flex;align-items:center;gap:0.75rem;margin-left:1.5rem;}
+
+.team-select{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:6px;padding:0.4rem 0.7rem;
+  color:var(--white);font-family:'Barlow Condensed',sans-serif;
+  font-size:0.85rem;font-weight:600;letter-spacing:0.03em;
+  cursor:pointer;outline:none;
+  transition:border-color 0.15s;
+}
+.team-select:focus{border-color:var(--nba-red);}
+.team-select option{background:var(--card);}
+
+.season-badge{
+  font-family:'DM Mono',monospace;font-size:0.68rem;
+  background:var(--elevated);border:1px solid var(--border);
+  border-radius:4px;padding:0.3rem 0.6rem;
+  color:var(--muted);letter-spacing:0.05em;
+}
+
+/* Tab nav */
+.tab-nav{
+  display:flex;align-items:center;gap:0;
+  margin-left:1.5rem;
+  height:100%;
+}
+.tab-btn{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:0.82rem;font-weight:700;letter-spacing:0.06em;
+  text-transform:uppercase;
+  color:var(--muted);
+  padding:0 1rem;height:100%;
+  background:none;border:none;cursor:pointer;
+  border-bottom:2px solid transparent;
+  transition:color 0.15s,border-color 0.15s;
+}
+.tab-btn:hover{color:var(--white);}
+.tab-btn.active{color:var(--white);border-bottom-color:var(--nba-red);}
+
+/* ══ BODY LAYOUT ══ */
+.body{display:grid;grid-template-columns:240px 1fr;overflow:hidden;height:100%;}
+
+/* ══ SIDEBAR ══ */
+.sidebar{
+  background:var(--surface);
+  border-right:1px solid var(--border);
+  overflow-y:auto;padding:1rem 0;
+}
+.sidebar::-webkit-scrollbar{width:4px;}
+.sidebar::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+
+.sidebar-section{margin-bottom:1.5rem;}
+.sidebar-label{
+  font-family:'DM Mono',monospace;font-size:0.58rem;
+  letter-spacing:0.14em;text-transform:uppercase;
+  color:var(--muted2);padding:0 1rem 0.5rem;
+}
+
+.sidebar-team{
+  display:flex;align-items:center;gap:0.65rem;
+  padding:0.45rem 1rem;cursor:pointer;
+  transition:background 0.12s;
+  border-left:2px solid transparent;
+}
+.sidebar-team:hover{background:rgba(255,255,255,0.04);}
+.sidebar-team.active{background:rgba(201,8,42,0.08);border-left-color:var(--nba-red);}
+
+.team-swatch{
+  width:22px;height:22px;border-radius:4px;
+  flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  font-size:0.6rem;font-weight:900;color:white;
+  font-family:'Barlow Condensed',sans-serif;
+}
+
+.team-sidebar-name{font-size:0.8rem;font-weight:600;flex:1;}
+.team-sidebar-cap{
+  font-family:'DM Mono',monospace;font-size:0.62rem;
+  color:var(--muted);
+}
+
+/* ══ MAIN ══ */
+.main{overflow:hidden;display:flex;flex-direction:column;}
+.screen{display:none;flex:1;overflow-y:auto;padding:1.25rem;}
+.screen::-webkit-scrollbar{width:5px;}
+.screen::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+.screen.active{display:flex;flex-direction:column;gap:1rem;}
+
+/* ══ DASHBOARD SCREEN ══ */
+.screen#screen-dashboard{ padding:1.25rem; gap:1.25rem; position:relative; }
+
+/* cursor spotlight */
+#dashSpotlight{
+  position:absolute;pointer-events:none;
+  width:500px;height:500px;border-radius:50%;
+  background:radial-gradient(circle, rgba(124,58,237,0.07) 0%, transparent 65%);
+  transform:translate(-50%,-50%);
+  transition:left 0.15s ease, top 0.15s ease;
+  z-index:0;
+}
+
+/* ── TICKER ── */
+.ticker-wrap{
+  display:flex;align-items:center;gap:0;
+  background:rgba(22,26,40,0.8);
+  border:1px solid var(--border);
+  border-radius:8px;overflow:hidden;flex-shrink:0;
+  backdrop-filter:blur(8px);
+}
+.ticker-label{
+  font-family:'DM Mono',monospace;font-size:0.58rem;
+  letter-spacing:0.12em;font-weight:700;
+  background:var(--nba-red);color:white;
+  padding:0.35rem 0.6rem;flex-shrink:0;
+  display:flex;align-items:center;gap:0.35rem;
+}
+.ticker-label::before{
+  content:'';width:5px;height:5px;border-radius:50%;background:white;
+  animation:logoPulse 1.2s ease-in-out infinite;
+}
+.ticker-track{flex:1;overflow:hidden;height:32px;display:flex;align-items:center;}
+.ticker-inner{
+  display:flex;gap:0;align-items:center;
+  white-space:nowrap;
+  animation:tickerScroll 30s linear infinite;
+}
+@keyframes tickerScroll{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+.ticker-item{
+  font-family:'DM Mono',monospace;font-size:0.65rem;
+  color:var(--muted);padding:0 1.5rem;
+  border-right:1px solid var(--border);
+  display:flex;align-items:center;gap:0.4rem;
+}
+.ticker-item b{color:var(--white);}
+.ticker-win{color:var(--green);}
+.ticker-loss{color:var(--red);}
+
+/* ── BENTO GRID ── */
+.bento-grid{
+  display:grid;
+  grid-template-columns:repeat(12,1fr);
+  grid-template-rows:auto;
+  gap:1.25rem;
+  flex:1;
+  position:relative;z-index:1;
+}
+
+/* bento card base */
+.bc{
+  border-radius:20px;
+  border:1px solid var(--border);
+  padding:1.75rem 2rem;
+  position:relative;overflow:hidden;
+  transition:border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+  cursor:default;
+}
+.bc::before{
+  content:'';position:absolute;inset:0;border-radius:14px;
+  background:linear-gradient(135deg, rgba(255,255,255,0.03) 0%, transparent 60%);
+  pointer-events:none;
+}
+.bc:hover{
+  border-color:rgba(124,58,237,0.35);
+  transform:translateY(-2px);
+  box-shadow:0 8px 32px rgba(0,0,0,0.4), 0 0 0 1px rgba(124,58,237,0.15);
+}
+.bc-dark{ background:linear-gradient(145deg, #0F1220 0%, #0C0F1A 100%); }
+.bc-glass{
+  background:rgba(16,19,30,0.6);
+  backdrop-filter:blur(12px);
+}
+.bc-glow-red::after{
+  content:'';position:absolute;bottom:-30px;right:-30px;
+  width:120px;height:120px;border-radius:50%;
+  background:radial-gradient(circle, rgba(229,23,58,0.2) 0%, transparent 70%);
+  pointer-events:none;
+}
+.bc-glow-purple::after{
+  content:'';position:absolute;top:-30px;left:-30px;
+  width:140px;height:140px;border-radius:50%;
+  background:radial-gradient(circle, rgba(124,58,237,0.15) 0%, transparent 70%);
+  pointer-events:none;
+}
+.bc-glow-gold::after{
+  content:'';position:absolute;bottom:-20px;right:-20px;
+  width:100px;height:100px;border-radius:50%;
+  background:radial-gradient(circle, rgba(245,188,48,0.15) 0%, transparent 70%);
+  pointer-events:none;
+}
+
+/* animated border card */
+.bc-animated-border{
+  background:linear-gradient(145deg, #0F1220, #0C0F1A);
+  border:none !important;
+  position:relative;
+}
+.bc-animated-border::before{
+  content:'';position:absolute;inset:-1px;border-radius:21px;
+  background:conic-gradient(from var(--angle), #E5173A, #7C3AED, #2855B8, #00DDB8, #F5BC30, #E5173A);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;
+  mask-composite:exclude;
+  padding:1px;
+  animation:rotateBorder 4s linear infinite;
+  pointer-events:none;z-index:0;
+}
+@property --angle{ syntax:'<angle>'; initial-value:0deg; inherits:false; }
+@keyframes rotateBorder{ to{ --angle: 360deg; } }
+
+/* bento label */
+.bc-label{
+  font-family:'DM Mono',monospace;font-size:0.62rem;
+  letter-spacing:0.12em;text-transform:uppercase;
+  color:var(--muted2);margin-bottom:0.75rem;
+  display:flex;align-items:center;gap:0.4rem;
+}
+.bc-label-dot{
+  width:4px;height:4px;border-radius:50%;
+  background:var(--nba-red);flex-shrink:0;
+}
+
+/* ── HERO CAP CARD (col span 5) ── */
+.bc-hero{
+  grid-column: span 5;
+  background:linear-gradient(145deg, #0F1220 0%, #0C0F1A 100%);
+}
+
+.hero-team-name{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:2.4rem;font-weight:900;letter-spacing:0.03em;
+  line-height:1;margin-bottom:0.2rem;
+}
+.hero-season-tag{
+  font-family:'DM Mono',monospace;font-size:0.68rem;
+  color:var(--muted2);letter-spacing:0.1em;margin-bottom:1.1rem;
+}
+
+.hero-payroll{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:4.5rem;font-weight:900;line-height:1;
+  letter-spacing:-0.01em;
+  transition:color 0.4s;
+}
+.hero-payroll-lbl{
+  font-family:'DM Mono',monospace;font-size:0.65rem;
+  color:var(--muted);letter-spacing:0.1em;margin-bottom:1rem;
+}
+
+/* segmented threshold bar */
+.threshold-bar{
+  height:12px;border-radius:100px;
+  background:var(--elevated);position:relative;
+  overflow:visible;margin-bottom:0.5rem;
+}
+.threshold-fill{
+  height:100%;border-radius:100px;
+  transition:width 1s cubic-bezier(0.34,1.1,0.64,1);
+  position:relative;
+}
+.threshold-fill::after{
+  content:'';position:absolute;right:0;top:50%;transform:translate(50%,-50%);
+  width:16px;height:16px;border-radius:50%;
+  border:2px solid var(--bg);
+  background:inherit;
+  box-shadow:0 0 10px currentColor;
+}
+.threshold-tick{
+  position:absolute;top:-4px;bottom:-4px;width:2px;
+  transform:translateX(-50%);
+}
+.threshold-tick-label{
+  position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);
+  font-family:'DM Mono',monospace;font-size:0.5rem;
+  white-space:nowrap;letter-spacing:0.04em;
+}
+
+.hero-pills{display:flex;gap:0.6rem;margin-top:1.1rem;flex-wrap:wrap;}
+.hero-pill{
+  background:rgba(255,255,255,0.05);
+  backdrop-filter:blur(8px);
+  border:1px solid rgba(255,255,255,0.08);
+  border-radius:10px;padding:0.65rem 0.9rem;
+  flex:1;min-width:0;
+}
+.hero-pill-val{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:1.3rem;font-weight:900;line-height:1;
+}
+.hero-pill-lbl{
+  font-family:'DM Mono',monospace;font-size:0.56rem;
+  color:var(--muted);letter-spacing:0.08em;text-transform:uppercase;
+  margin-top:4px;
+}
+
+/* ── DONUT RING CARD (col span 3) ── */
+.bc-donut{ grid-column: span 3; }
+.donut-svg{ display:block;margin:0 auto 1rem; }
+.donut-legend{display:flex;flex-direction:column;gap:0.45rem;}
+.donut-leg-row{display:flex;align-items:center;gap:0.55rem;}
+.donut-leg-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0;}
+.donut-leg-name{font-size:0.8rem;flex:1;}
+.donut-leg-pct{font-family:'DM Mono',monospace;font-size:0.72rem;color:var(--muted);}
+
+/* ── TOP EARNER SPOTLIGHT (col span 4) ── */
+.bc-earner{ grid-column: span 4; }
+.earner-wrap{display:flex;gap:1.25rem;align-items:center;}
+.earner-avatar{
+  width:92px;height:92px;border-radius:20px;
+  flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:1.6rem;font-weight:900;color:rgba(255,255,255,0.9);
+  position:relative;
+}
+.earner-avatar::after{
+  content:'';position:absolute;inset:-1px;border-radius:21px;
+  background:linear-gradient(135deg, rgba(255,255,255,0.15), transparent);
+  pointer-events:none;
+}
+.earner-name{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:1.5rem;font-weight:900;line-height:1;margin-bottom:0.2rem;
+}
+.earner-pos{font-family:'DM Mono',monospace;font-size:0.68rem;color:var(--muted);margin-bottom:0.55rem;}
+.earner-sal{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:2.4rem;font-weight:900;line-height:1;
+}
+.earner-sal-lbl{font-family:'DM Mono',monospace;font-size:0.62rem;color:var(--muted);}
+.earner-type-row{display:flex;gap:0.4rem;margin-top:0.6rem;}
+
+/* ── SALARY BARS CARD (col span 5) ── */
+.bc-salary{ grid-column: span 5; }
+.salary-bar-row2{
+  display:flex;align-items:center;gap:0.75rem;margin-bottom:0.8rem;
+}
+.salary-bar-name2{
+  font-size:0.82rem;font-weight:600;width:130px;flex-shrink:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.salary-bar-track2{
+  flex:1;height:28px;
+  background:rgba(255,255,255,0.06);
+  border-radius:100px;overflow:hidden;cursor:pointer;
+  position:relative;
+}
+.salary-bar-fill2{
+  height:100%;border-radius:100px;
+  transition:width 0.7s cubic-bezier(0.34,1.1,0.64,1) var(--delay,0s);
+  position:relative;overflow:hidden;min-width:4px;
+}
+.salary-bar-fill2::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.2) 50%, transparent 100%);
+  animation:shimmer 2.5s 1s infinite;
+}
+@keyframes shimmer{to{transform:translateX(200%);}}
+.salary-bar-val2{
+  font-family:'DM Mono',monospace;font-size:0.62rem;
+  color:var(--muted);width:44px;text-align:right;flex-shrink:0;
+}
+
+/* ── SVG TIMELINE CARD (col span 7) ── */
+.bc-timeline{ grid-column: span 7; }
+.timeline-svg-wrap{position:relative;width:100%;}
+.tl-svg{width:100%;display:block;}
+.tl-tooltip{
+  position:absolute;pointer-events:none;
+  background:rgba(16,19,30,0.95);border:1px solid var(--border);
+  border-radius:6px;padding:0.4rem 0.7rem;
+  font-family:'DM Mono',monospace;font-size:0.65rem;
+  color:var(--white);white-space:nowrap;
+  transform:translate(-50%,-110%);opacity:0;
+  transition:opacity 0.15s;z-index:10;
+}
+.tl-dot{cursor:pointer;}
+.tl-dot:hover + .tl-tooltip{ opacity:1; }
+
+/* ── EXCEPTIONS CARD (col span 6) ── */
+.bc-exceptions{ grid-column: span 6; }
+.exc-row{
+  display:flex;align-items:center;gap:0.75rem;
+  padding:0.55rem 0;border-bottom:1px solid var(--border2);
+  cursor:pointer;transition:background 0.15s;border-radius:6px;
+  padding-left:0.4rem;margin-left:-0.4rem;
+}
+.exc-row:last-child{border-bottom:none;}
+.exc-row:hover{background:rgba(229,23,58,0.05);}
+.exc-badge{
+  font-family:'DM Mono',monospace;font-size:0.58rem;
+  letter-spacing:0.07em;border-radius:4px;
+  padding:0.12rem 0.45rem;flex-shrink:0;
+  border:1px solid rgba(229,23,58,0.35);
+  background:rgba(229,23,58,0.1);color:var(--nba-red);
+}
+.exc-name{font-size:0.78rem;font-weight:600;flex:1;}
+.exc-val{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:1rem;font-weight:800;color:var(--gold);
+}
+.exc-exp{font-family:'DM Mono',monospace;font-size:0.58rem;color:var(--muted2);}
+
+/* ── CONTRACT MIX BAR (col span 6) ── */
+.bc-contract-mix{ grid-column: span 6; }
+.contract-stacked{
+  height:36px;border-radius:10px;overflow:hidden;
+  display:flex;margin:0.9rem 0;
+}
+.contract-seg{
+  height:100%;transition:flex 0.8s cubic-bezier(0.34,1.1,0.64,1);
+  position:relative;cursor:pointer;
+}
+.contract-seg:hover{filter:brightness(1.2);}
+.contract-mix-legend{display:flex;gap:0.75rem;flex-wrap:wrap;}
+.cm-leg{display:flex;align-items:center;gap:0.35rem;}
+.cm-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0;}
+.cm-lbl{font-family:'DM Mono',monospace;font-size:0.6rem;color:var(--muted);}
+.cm-val{font-family:'DM Mono',monospace;font-size:0.6rem;color:var(--white);font-weight:700;}
+
+/* ── LEAGUE RANK CARD (col span 3) ── */
+.bc-rank{ grid-column: span 3; }
+.rank-number{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:6rem;font-weight:900;line-height:0.85;
+  letter-spacing:-0.03em;
+}
+.rank-suffix{font-size:2.5rem;}
+.rank-label{font-family:'DM Mono',monospace;font-size:0.65rem;color:var(--muted);letter-spacing:0.1em;margin-top:0.5rem;}
+.rank-change{
+  display:inline-flex;align-items:center;gap:0.3rem;
+  font-family:'DM Mono',monospace;font-size:0.68rem;
+  margin-top:0.6rem;padding:0.25rem 0.6rem;
+  border-radius:100px;
+}
+.rank-up{background:rgba(34,197,94,0.15);color:var(--green);}
+.rank-down{background:rgba(239,68,68,0.12);color:var(--red);}
+
+
+/* ══ ROSTER SCREEN ══ */
+.roster-table-wrap{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:8px;overflow:hidden;
+}
+.roster-table{width:100%;border-collapse:collapse;}
+.roster-th{
+  background:var(--elevated);
+  padding:0.6rem 0.9rem;
+  font-family:'DM Mono',monospace;font-size:0.6rem;
+  letter-spacing:0.1em;text-transform:uppercase;
+  color:var(--muted);text-align:left;
+  border-bottom:1px solid var(--border);
+  cursor:pointer;user-select:none;white-space:nowrap;
+}
+.roster-th:hover{color:var(--white);}
+.roster-th.sorted{color:var(--nba-red);}
+.roster-td{
+  padding:0.65rem 0.9rem;
+  border-bottom:1px solid var(--border2);
+  vertical-align:middle;
+  font-size:0.82rem;
+}
+.roster-tr:last-child .roster-td{border-bottom:none;}
+.roster-tr:hover .roster-td{background:rgba(255,255,255,0.025);}
+
+.player-name-cell{display:flex;align-items:center;gap:0.65rem;}
+.player-num{
+  font-family:'DM Mono',monospace;font-size:0.65rem;
+  color:var(--muted2);width:20px;text-align:right;flex-shrink:0;
+}
+.player-avatar{
+  width:28px;height:28px;border-radius:50%;
+  flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:0.7rem;font-weight:800;color:white;
+}
+.player-name{font-weight:600;font-size:0.83rem;}
+.player-pos{
+  font-family:'DM Mono',monospace;font-size:0.58rem;
+  color:var(--muted);
+}
+
+.salary-cell{
+  font-family:'DM Mono',monospace;font-size:0.78rem;
+  font-weight:500;
+}
+.contract-type{
+  font-family:'DM Mono',monospace;font-size:0.58rem;
+  letter-spacing:0.06em;padding:0.12rem 0.45rem;
+  border-radius:3px;border:1px solid;
+  white-space:nowrap;
+}
+.ct-max{background:rgba(201,8,42,0.12);border-color:rgba(201,8,42,0.35);color:var(--nba-red);}
+.ct-ext{background:rgba(240,180,41,0.12);border-color:rgba(240,180,41,0.35);color:var(--gold);}
+.ct-vet{background:rgba(29,66,138,0.2);border-color:rgba(29,66,138,0.5);color:#6B9FE4;}
+.ct-rook{background:rgba(34,197,94,0.1);border-color:rgba(34,197,94,0.3);color:var(--green);}
+.ct-min{background:rgba(90,102,128,0.2);border-color:rgba(90,102,128,0.4);color:var(--muted);}
+.ct-two{background:rgba(0,201,167,0.1);border-color:rgba(0,201,167,0.3);color:var(--teal);}
+
+.option-pill{
+  font-family:'DM Mono',monospace;font-size:0.55rem;
+  padding:0.08rem 0.35rem;border-radius:2px;
+  letter-spacing:0.05em;
+}
+.opt-team{background:rgba(29,66,138,0.25);color:#6B9FE4;}
+.opt-player{background:rgba(240,180,41,0.2);color:var(--gold);}
+.opt-none{background:var(--elevated);color:var(--muted2);}
+
+.years-dots{display:flex;gap:3px;align-items:center;}
+.year-dot{
+  width:8px;height:8px;border-radius:1px;
+  background:var(--nba-red);
+}
+.year-dot.future{background:var(--border);border:1px solid var(--border2);}
+
+/* roster filter bar */
+.roster-filter-bar{
+  display:flex;gap:0.5rem;align-items:center;margin-bottom:0.75rem;flex-wrap:wrap;
+}
+.filter-chip{
+  font-family:'DM Mono',monospace;font-size:0.65rem;
+  letter-spacing:0.05em;padding:0.3rem 0.7rem;
+  border-radius:100px;border:1px solid var(--border);
+  color:var(--muted);cursor:pointer;background:transparent;
+  transition:all 0.15s;
+}
+.filter-chip:hover{color:var(--white);border-color:var(--muted);}
+.filter-chip.active{background:var(--nba-red);border-color:var(--nba-red);color:white;}
+
+/* ══ TRADE SIMULATOR ══ */
+.trade-layout{display:grid;grid-template-columns:1fr 80px 1fr;gap:0.75rem;align-items:start;}
+
+.trade-team-card{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:8px;padding:1rem;
+}
+.trade-team-header{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:0.75rem;
+  padding-bottom:0.75rem;
+  border-bottom:1px solid var(--border);
+}
+.trade-team-name{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:1.1rem;font-weight:800;letter-spacing:0.04em;
+}
+.trade-cap-delta{
+  font-family:'DM Mono',monospace;font-size:0.75rem;
+  padding:0.2rem 0.55rem;border-radius:4px;
+}
+.delta-pos{background:rgba(34,197,94,0.15);color:var(--green);}
+.delta-neg{background:rgba(239,68,68,0.15);color:var(--red);}
+.delta-neu{background:var(--elevated);color:var(--muted);}
+
+.trade-player-row{
+  display:flex;align-items:center;gap:0.6rem;
+  padding:0.5rem 0.6rem;border-radius:6px;
+  border:1px solid transparent;
+  margin-bottom:0.35rem;cursor:pointer;
+  transition:all 0.15s;
+  user-select:none;
+}
+.trade-player-row:hover{background:rgba(255,255,255,0.04);border-color:var(--border);}
+.trade-player-row.selected{
+  background:rgba(201,8,42,0.08);
+  border-color:rgba(201,8,42,0.4);
+}
+.trade-player-row.in-trade{
+  background:rgba(240,180,41,0.06);
+  border-color:rgba(240,180,41,0.3);
+  opacity:0.7;
+}
+
+.trade-check{
+  width:16px;height:16px;border-radius:3px;
+  border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;
+  font-size:0.6rem;flex-shrink:0;
+  transition:all 0.15s;
+}
+.trade-player-row.selected .trade-check{
+  background:var(--nba-red);border-color:var(--nba-red);color:white;
+}
+
+.trade-player-name{font-size:0.8rem;font-weight:600;flex:1;}
+.trade-player-sal{font-family:'DM Mono',monospace;font-size:0.7rem;color:var(--muted);}
+
+/* Arrow column */
+.trade-arrows{
+  display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:0.5rem;padding-top:3.5rem;
+}
+.trade-arrow-btn{
+  background:var(--elevated);border:1px solid var(--border);
+  border-radius:6px;width:48px;height:36px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;color:var(--muted);font-size:1rem;
+  transition:all 0.15s;
+}
+.trade-arrow-btn:hover{background:var(--nba-red);border-color:var(--nba-red);color:white;}
+
+.trade-result{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:8px;padding:1rem;margin-top:0.75rem;
+  grid-column:1/-1;
+}
+.trade-result-title{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:1rem;font-weight:800;letter-spacing:0.06em;
+  text-transform:uppercase;color:var(--muted);
+  margin-bottom:0.75rem;
+}
+.trade-verdict{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:1.4rem;font-weight:900;letter-spacing:0.04em;
+  margin-bottom:0.4rem;
+}
+.trade-detail{font-size:0.82rem;color:var(--muted);line-height:1.6;}
+
+/* ══ QUERY SCREEN ══ */
+.query-screen-wrap{
+  display:flex;flex-direction:column;
+  gap:1rem;
+}
+.query-history{
+  display:flex;flex-direction:column;gap:0.75rem;
+}
+.query-bubble{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:8px;padding:1rem 1.25rem;
+  animation:slideUp 0.3s ease;
+}
+@keyframes slideUp{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:none;}}
+
+.query-q{
+  font-family:'DM Mono',monospace;font-size:0.72rem;
+  color:var(--nba-red);margin-bottom:0.6rem;
+  letter-spacing:0.03em;
+}
+.query-q::before{content:'> ';color:var(--muted2);}
+
+.query-a{font-size:0.88rem;line-height:1.65;color:var(--white);}
+.query-a strong{color:var(--gold);}
+.query-a .highlight{
+  background:rgba(201,8,42,0.12);
+  border-bottom:1px solid rgba(201,8,42,0.4);
+  padding:0 2px;border-radius:2px;
+  color:var(--nba-red);font-weight:600;
+}
+.query-a .green{color:var(--green);}
+.query-a .red{color:var(--red);}
+
+.query-chips{
+  display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.5rem;
+}
+.query-chip{
+  font-family:'DM Mono',monospace;font-size:0.6rem;
+  letter-spacing:0.05em;background:var(--elevated);
+  border:1px solid var(--border);border-radius:4px;
+  padding:0.25rem 0.55rem;color:var(--muted);
+  cursor:pointer;transition:all 0.15s;
+}
+.query-chip:hover{color:var(--white);border-color:var(--muted);}
+
+.query-suggestions{
+  display:flex;flex-direction:column;gap:0.5rem;
+}
+.sugg-label{
+  font-family:'DM Mono',monospace;font-size:0.58rem;
+  letter-spacing:0.12em;text-transform:uppercase;
+  color:var(--muted2);margin-bottom:0.25rem;
+}
+.sugg-row{
+  display:flex;gap:0.5rem;flex-wrap:wrap;
+}
+.sugg-btn{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:6px;padding:0.45rem 0.85rem;
+  font-size:0.78rem;color:var(--muted);cursor:pointer;
+  transition:all 0.15s;text-align:left;
+}
+.sugg-btn:hover{color:var(--white);border-color:var(--nba-red);background:rgba(201,8,42,0.05);}
+
+/* ══ TOAST ══ */
+#toast{
+  position:fixed;bottom:1.5rem;left:50%;
+  transform:translateX(-50%) translateY(12px);
+  background:var(--elevated);border:1px solid var(--border);
+  color:var(--white);padding:0.55rem 1.1rem;
+  border-radius:100px;font-size:0.78rem;font-weight:600;
+  opacity:0;transition:all 0.22s;z-index:2000;
+  pointer-events:none;white-space:nowrap;
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* ══ PLAYERS SCREEN ══ */
+.screen#screen-players{ padding:0; overflow:hidden; }
+
+.player-profile-wrap{
+  display:grid;
+  grid-template-rows:52px 1fr;
+  height:100%;
+  overflow:hidden;
+}
+
+/* picker row */
+.player-picker{
+  display:flex;align-items:center;gap:0.4rem;
+  padding:0.6rem 1.25rem;
+  background:rgba(11,13,22,0.9);
+  border-bottom:1px solid var(--border);
+  overflow-x:auto;flex-shrink:0;
+}
+.player-picker::-webkit-scrollbar{display:none;}
+
+.picker-pill{
+  display:flex;align-items:center;gap:0.5rem;
+  padding:0.32rem 0.85rem;border-radius:100px;
+  background:var(--elevated);border:1px solid var(--border);
+  cursor:pointer;white-space:nowrap;
+  transition:all 0.18s;flex-shrink:0;
+}
+.picker-pill:hover{border-color:var(--muted2);}
+.picker-pill.active{
+  background:linear-gradient(135deg, var(--purple), var(--nba-red));
+  border-color:transparent;
+  box-shadow:0 2px 12px var(--glow-pur);
+}
+.picker-pill-num{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:0.7rem;font-weight:800;color:var(--muted);
+}
+.picker-pill.active .picker-pill-num{color:rgba(255,255,255,0.7);}
+.picker-pill-name{font-size:0.78rem;font-weight:700;}
+
+/* profile content area */
+.player-profile-content{
+  display:grid;
+  grid-template-columns:380px 1fr;
+  overflow:hidden;
+  height:100%;
+}
+
+/* LEFT HERO PANEL */
+.player-hero{
+  position:relative;
+  overflow:hidden;
+  display:flex;flex-direction:column;
+  justify-content:flex-end;
+  padding:1.5rem;
+}
+
+.player-hero-bg{
+  position:absolute;inset:0;
+  transition:background 0.5s ease;
+}
+
+.player-hero-mesh{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 80% 60% at 60% 20%, rgba(124,58,237,0.5) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 80% at 20% 70%, rgba(229,23,58,0.35) 0%, transparent 55%),
+    radial-gradient(ellipse 100% 100% at 50% 50%, rgba(40,85,184,0.2) 0%, transparent 70%);
+}
+
+.player-hero-noise{
+  position:absolute;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 300 300' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+  pointer-events:none;
+}
+
+/* Silhouette number in background */
+.player-bg-number{
+  position:absolute;
+  bottom:-0.15em;left:50%;transform:translateX(-50%);
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:18rem;font-weight:900;
+  color:rgba(255,255,255,0.04);
+  line-height:1;letter-spacing:-0.04em;
+  pointer-events:none;white-space:nowrap;
+  user-select:none;
+}
+
+/* Player silhouette (CSS art) */
+.player-silhouette{
+  position:absolute;
+  bottom:100px;left:50%;transform:translateX(-50%);
+  width:180px;height:260px;
+  display:flex;flex-direction:column;align-items:center;
+}
+
+.sil-head{
+  width:52px;height:52px;border-radius:50%;
+  background:rgba(255,255,255,0.12);
+  border:2px solid rgba(255,255,255,0.2);
+  flex-shrink:0;
+  position:relative;
+}
+.sil-head::after{
+  content:'';position:absolute;
+  bottom:-4px;left:50%;transform:translateX(-50%);
+  width:36px;height:8px;
+  background:rgba(255,255,255,0.12);
+  border-radius:0 0 50% 50%;
+}
+
+.sil-body{
+  width:80px;height:120px;margin-top:0;
+  background:rgba(255,255,255,0.1);
+  border-radius:8px 8px 0 0;
+  position:relative;
+  clip-path:polygon(10% 0%, 90% 0%, 100% 100%, 0% 100%);
+}
+
+.sil-jersey-num{
+  position:absolute;top:30%;left:50%;transform:translate(-50%,-50%);
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:2rem;font-weight:900;
+  color:rgba(255,255,255,0.3);
+}
+
+/* Player info over hero */
+.player-hero-info{position:relative;z-index:5;}
+
+.player-team-badge{
+  display:inline-flex;align-items:center;gap:0.4rem;
+  background:rgba(255,255,255,0.1);
+  backdrop-filter:blur(8px);
+  border:1px solid rgba(255,255,255,0.15);
+  border-radius:100px;
+  padding:0.25rem 0.65rem;
+  font-family:'DM Mono',monospace;
+  font-size:0.62rem;letter-spacing:0.08em;
+  text-transform:uppercase;
+  margin-bottom:0.5rem;
+}
+
+.player-num-large{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:3.5rem;font-weight:900;
+  line-height:0.9;
+  color:rgba(255,255,255,0.25);
+  letter-spacing:-0.02em;
+}
+
+.player-name-large{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:2.2rem;font-weight:900;
+  line-height:1;letter-spacing:0.01em;
+  margin-bottom:0.4rem;
+}
+
+.player-pos-badge{
+  display:inline-block;
+  font-family:'DM Mono',monospace;font-size:0.65rem;
+  letter-spacing:0.1em;text-transform:uppercase;
+  background:var(--nba-red);border-radius:3px;
+  padding:0.15rem 0.5rem;margin-bottom:0.75rem;
+}
+
+/* Quick stats strip */
+.player-quick-stats{
+  display:flex;gap:0.5rem;flex-wrap:wrap;
+  margin-bottom:0.75rem;
+}
+.pqs-item{
+  text-align:center;
+  background:rgba(255,255,255,0.08);
+  backdrop-filter:blur(8px);
+  border:1px solid rgba(255,255,255,0.12);
+  border-radius:8px;padding:0.5rem 0.75rem;
+  min-width:64px;
+}
+.pqs-val{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:1.5rem;font-weight:900;
+  line-height:1;color:var(--white);
+}
+.pqs-lbl{
+  font-family:'DM Mono',monospace;font-size:0.52rem;
+  letter-spacing:0.1em;text-transform:uppercase;
+  color:rgba(255,255,255,0.5);
+  margin-top:2px;
+}
+
+/* Contract strip at very bottom */
+.player-contract-strip{
+  display:flex;align-items:center;gap:0.5rem;
+  background:rgba(0,0,0,0.35);
+  backdrop-filter:blur(8px);
+  border:1px solid rgba(255,255,255,0.08);
+  border-radius:8px;padding:0.6rem 0.85rem;
+}
+.pcs-label{
+  font-family:'DM Mono',monospace;font-size:0.58rem;
+  letter-spacing:0.1em;text-transform:uppercase;
+  color:var(--muted);flex:1;
+}
+.pcs-val{font-family:'Barlow Condensed',sans-serif;font-size:1rem;font-weight:800;}
+.pcs-type{
+  font-family:'DM Mono',monospace;font-size:0.6rem;
+  letter-spacing:0.06em;padding:0.12rem 0.45rem;
+  border-radius:3px;border:1px solid;
+}
+
+/* RIGHT PANEL */
+.player-right{
+  overflow-y:auto;padding:1.25rem;
+  display:flex;flex-direction:column;gap:1rem;
+  background:var(--bg);
+}
+.player-right::-webkit-scrollbar{width:4px;}
+.player-right::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+
+/* Bio cards grid */
+.bio-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0.6rem;}
+.bio-card{
+  background:linear-gradient(135deg, var(--card), var(--elevated));
+  border:1px solid var(--border);border-radius:10px;
+  padding:0.75rem 0.85rem;
+  transition:border-color 0.15s, transform 0.15s;
+}
+.bio-card:hover{border-color:rgba(124,58,237,0.4);transform:translateY(-1px);}
+.bio-card-label{font-family:'DM Mono',monospace;font-size:0.56rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:0.3rem;}
+.bio-card-val{font-family:'Barlow Condensed',sans-serif;font-size:1.2rem;font-weight:800;}
+
+/* RADAR CHART */
+.radar-card{
+  background:linear-gradient(135deg, var(--card), var(--elevated));
+  border:1px solid var(--border);border-radius:12px;
+  padding:1rem 1.25rem;
+}
+.radar-wrap{
+  display:grid;grid-template-columns:1fr 160px;
+  gap:1rem;align-items:center;
+}
+.radar-labels{display:flex;flex-direction:column;gap:0.5rem;}
+.radar-label-row{display:flex;align-items:center;gap:0.6rem;}
+.radar-label-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.radar-label-name{font-family:'DM Mono',monospace;font-size:0.62rem;letter-spacing:0.06em;text-transform:uppercase;color:var(--muted);flex:1;}
+.radar-label-val{font-family:'Barlow Condensed',sans-serif;font-size:1.05rem;font-weight:800;color:var(--white);}
+
+/* GAME LOG */
+.game-log-card{
+  background:linear-gradient(135deg, var(--card), var(--elevated));
+  border:1px solid var(--border);border-radius:12px;
+  padding:1rem 1.25rem;
+  flex:1;
+}
+.game-log-table{width:100%;border-collapse:collapse;}
+.gl-th{
+  font-family:'DM Mono',monospace;font-size:0.56rem;
+  letter-spacing:0.1em;text-transform:uppercase;color:var(--muted2);
+  padding:0.3rem 0.5rem;text-align:left;border-bottom:1px solid var(--border);
+}
+.gl-tr{transition:background 0.12s;cursor:pointer;}
+.gl-tr:hover .gl-td{background:rgba(124,58,237,0.06);}
+.gl-td{
+  padding:0.55rem 0.5rem;
+  font-size:0.78rem;border-bottom:1px solid var(--border2);
+  vertical-align:middle;
+}
+.gl-result-w{
+  font-family:'DM Mono',monospace;font-size:0.62rem;
+  background:rgba(34,197,94,0.15);color:var(--green);
+  border:1px solid rgba(34,197,94,0.3);
+  border-radius:3px;padding:0.08rem 0.35rem;
+  display:inline-block;
+}
+.gl-result-l{
+  font-family:'DM Mono',monospace;font-size:0.62rem;
+  background:rgba(239,68,68,0.12);color:var(--red);
+  border:1px solid rgba(239,68,68,0.25);
+  border-radius:3px;padding:0.08rem 0.35rem;
+  display:inline-block;
+}
+.gl-stat-highlight{color:var(--white);font-weight:700;}
+.gl-opp{font-size:0.76rem;color:var(--muted);}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ══ TOPBAR ══ -->
+  <div class="topbar">
+    <div class="logo">
+      <div class="logo-dot"></div>
+      CONTRACT IQ
+    </div>
+
+    <div class="query-wrap">
+      <input class="query-input" id="queryInput"
+        placeholder="Ask anything — 'What's the Lakers' cap space if LeBron opts out?'"
+        onkeydown="handleQueryKey(event)"/>
+      <button class="query-submit" onclick="runQuery()">↵</button>
+    </div>
+
+    <div class="topbar-actions">
+      <select class="team-select" id="teamSelect" onchange="switchTeam(this.value)">
+        <option value="lakers">Los Angeles Lakers</option>
+        <option value="celtics">Boston Celtics</option>
+        <option value="warriors">Golden State Warriors</option>
+        <option value="bucks">Milwaukee Bucks</option>
+        <option value="nuggets">Denver Nuggets</option>
+      </select>
+      <div class="season-badge">2024–25</div>
+    </div>
+
+    <div class="tab-nav">
+      <button class="tab-btn active" onclick="showScreen('dashboard',this)">Dashboard</button>
+      <button class="tab-btn" onclick="showScreen('roster',this)">Roster</button>
+      <button class="tab-btn" onclick="showScreen('players',this)">Players</button>
+      <button class="tab-btn" onclick="showScreen('trade',this)">Trade Sim</button>
+      <button class="tab-btn" onclick="showScreen('query',this)">Cap IQ</button>
+    </div>
+  </div>
+
+  <!-- ══ BODY ══ -->
+  <div class="body">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-label">Teams</div>
+        <div class="sidebar-team active" onclick="switchTeamSidebar('lakers',this)">
+          <div class="team-swatch" style="background:#552583;">LAL</div>
+          <div class="team-sidebar-name">Lakers</div>
+          <div class="team-sidebar-cap">$192M</div>
+        </div>
+        <div class="sidebar-team" onclick="switchTeamSidebar('celtics',this)">
+          <div class="team-swatch" style="background:#007A33;">BOS</div>
+          <div class="team-sidebar-name">Celtics</div>
+          <div class="team-sidebar-cap">$185M</div>
+        </div>
+        <div class="sidebar-team" onclick="switchTeamSidebar('warriors',this)">
+          <div class="team-swatch" style="background:#1D428A;">GSW</div>
+          <div class="team-sidebar-name">Warriors</div>
+          <div class="team-sidebar-cap">$178M</div>
+        </div>
+        <div class="sidebar-team" onclick="switchTeamSidebar('bucks',this)">
+          <div class="team-swatch" style="background:#00471B;">MIL</div>
+          <div class="team-sidebar-name">Bucks</div>
+          <div class="team-sidebar-cap">$163M</div>
+        </div>
+        <div class="sidebar-team" onclick="switchTeamSidebar('nuggets',this)">
+          <div class="team-swatch" style="background:#0E2240;">DEN</div>
+          <div class="team-sidebar-name">Nuggets</div>
+          <div class="team-sidebar-cap">$157M</div>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-label">Cap Thresholds</div>
+        <div style="padding:0 1rem;">
+          <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid var(--border2);">
+            <span style="font-size:0.75rem;color:var(--muted);">Salary Cap</span>
+            <span style="font-family:'DM Mono',monospace;font-size:0.72rem;color:var(--nba-red);">$136.0M</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid var(--border2);">
+            <span style="font-size:0.75rem;color:var(--muted);">Luxury Tax</span>
+            <span style="font-family:'DM Mono',monospace;font-size:0.72rem;color:var(--gold);">$165.3M</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid var(--border2);">
+            <span style="font-size:0.75rem;color:var(--muted);">First Apron</span>
+            <span style="font-family:'DM Mono',monospace;font-size:0.72rem;color:var(--teal);">$178.1M</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:0.4rem 0;">
+            <span style="font-size:0.75rem;color:var(--muted);">Second Apron</span>
+            <span style="font-family:'DM Mono',monospace;font-size:0.72rem;color:var(--muted);">$188.9M</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="main">
+
+      <!-- ══ DASHBOARD ══ -->
+      <div class="screen active" id="screen-dashboard" onmousemove="moveSpotlight(event)">
+
+        <!-- Live ticker -->
+        <div class="ticker-wrap">
+          <div class="ticker-label">LIVE</div>
+          <div class="ticker-track"><div class="ticker-inner" id="tickerInner"></div></div>
+        </div>
+
+        <!-- BENTO GRID -->
+        <div class="bento-grid" id="bentoGrid"></div>
+
+      </div>
+
+      <!-- ══ ROSTER ══ -->
+      <div class="screen" id="screen-roster">
+        <div class="roster-filter-bar" id="rosterFilters">
+          <button class="filter-chip active" onclick="filterRoster('all',this)">All</button>
+          <button class="filter-chip" onclick="filterRoster('max',this)">Max</button>
+          <button class="filter-chip" onclick="filterRoster('opt',this)">Options</button>
+          <button class="filter-chip" onclick="filterRoster('expiring',this)">Expiring</button>
+          <button class="filter-chip" onclick="filterRoster('rookie',this)">Rookies</button>
+        </div>
+        <div class="roster-table-wrap">
+          <table class="roster-table">
+            <thead>
+              <tr>
+                <th class="roster-th" onclick="sortRoster('name')">#  PLAYER</th>
+                <th class="roster-th" onclick="sortRoster('pos')">POS</th>
+                <th class="roster-th sorted" onclick="sortRoster('salary')">2024–25 ▾</th>
+                <th class="roster-th" onclick="sortRoster('salary25')">2025–26</th>
+                <th class="roster-th" onclick="sortRoster('salary26')">2026–27</th>
+                <th class="roster-th">CONTRACT</th>
+                <th class="roster-th">OPTION</th>
+                <th class="roster-th">YRS LEFT</th>
+              </tr>
+            </thead>
+            <tbody id="rosterBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ══ TRADE SIM ══ -->
+      <div class="screen" id="screen-trade">
+        <div class="trade-layout" id="tradeLayout"></div>
+        <div class="trade-result" id="tradeResult" style="display:none;"></div>
+      </div>
+
+      <!-- ══ CAP IQ ══ -->
+      <div class="screen" id="screen-query">
+        <div class="query-suggestions">
+          <div class="sugg-label">Try asking</div>
+          <div class="sugg-row" id="suggButtons"></div>
+        </div>
+        <div class="query-history" id="queryHistory"></div>
+      </div>
+
+      <!-- ══ PLAYERS ══ -->
+      <div class="screen" id="screen-players">
+        <div class="player-profile-wrap" id="playerProfileWrap">
+          <!-- player picker row -->
+          <div class="player-picker" id="playerPicker"></div>
+          <!-- profile content -->
+          <div class="player-profile-content" id="playerProfileContent"></div>
+        </div>
+      </div>
+
+    </div><!-- /main -->
+  </div><!-- /body -->
+</div><!-- /app -->
+
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════
+// DATA
+// ══════════════════════════════════════════
+const TEAMS = {
+  lakers: {
+    name:'Los Angeles Lakers', abbr:'LAL', color:'#552583', color2:'#FDB927',
+    total: 192.4, capSpace: -56.4, luxTax: 27.1, firstApron: 14.3, secondApron: 3.5,
+    exceptions:[
+      {type:'TPE', name:'Trade Exception (Davis deal)', value:'$7.2M', exp:'Jul 2025'},
+      {type:'MLE', name:'Non-Tax Mid-Level Exception', value:'$12.4M', exp:'Sep 2025'},
+      {type:'BAE', name:'Bi-Annual Exception', value:'$4.5M', exp:'Sep 2025'},
+    ],
+    timeline:[178,192,195,181,140,0],
+    roster:[
+      {name:'LeBron James',     num:23, pos:'SF', sal:47.6,  sal2:51.4,  sal3:0,    type:'max',  opt:'player', yrs:2, color:'#552583'},
+      {name:'Anthony Davis',    num:3,  pos:'C',  sal:43.2,  sal2:46.5,  sal3:50.2, type:'max',  opt:'player', yrs:3, color:'#552583'},
+      {name:'Austin Reaves',    num:15, pos:'SG', sal:12.7,  sal2:13.6,  sal3:14.6, type:'ext',  opt:'none',   yrs:4, color:'#552583'},
+      {name:'D\'Angelo Russell', num:1,  pos:'PG', sal:18.0,  sal2:0,     sal3:0,    type:'vet',  opt:'none',   yrs:1, color:'#552583'},
+      {name:'Rui Hachimura',    num:28, pos:'PF', sal:17.4,  sal2:18.7,  sal3:0,    type:'ext',  opt:'team',   yrs:2, color:'#552583'},
+      {name:'Gabe Vincent',     num:7,  pos:'PG', sal:11.3,  sal2:12.1,  sal3:0,    type:'vet',  opt:'none',   yrs:2, color:'#552583'},
+      {name:'Taurean Prince',   num:12, pos:'SF', sal:10.8,  sal2:0,     sal3:0,    type:'vet',  opt:'none',   yrs:1, color:'#552583'},
+      {name:'Jarred Vanderbilt',num:2,  pos:'PF', sal:13.1,  sal2:14.1,  sal3:0,    type:'ext',  opt:'none',   yrs:2, color:'#552583'},
+      {name:'Cam Redish',       num:5,  pos:'SF', sal:4.3,   sal2:0,     sal3:0,    type:'min',  opt:'team',   yrs:1, color:'#552583'},
+      {name:'Christian Wood',   num:35, pos:'C',  sal:2.6,   sal2:0,     sal3:0,    type:'two',  opt:'none',   yrs:1, color:'#552583'},
+      {name:'Max Christie',     num:10, pos:'SG', sal:2.1,   sal2:4.7,   sal3:5.6,  type:'rook', opt:'team',   yrs:4, color:'#552583'},
+    ]
+  },
+  celtics:{
+    name:'Boston Celtics', abbr:'BOS', color:'#007A33', color2:'#FFFFFF',
+    total:185.2, capSpace:-49.2, luxTax:19.9, firstApron:7.1, secondApron:0,
+    exceptions:[
+      {type:'TPE', name:'Trade Exception (Brown deal)', value:'$5.4M', exp:'Nov 2025'},
+      {type:'MLE', name:'Tax Mid-Level Exception', value:'$5.0M', exp:'Sep 2025'},
+    ],
+    timeline:[172,185,189,176,130,0],
+    roster:[
+      {name:'Jayson Tatum',     num:0,  pos:'SF', sal:32.6, sal2:35.0, sal3:37.7, type:'max',  opt:'none',   yrs:5, color:'#007A33'},
+      {name:'Jaylen Brown',     num:7,  pos:'SG', sal:30.4, sal2:32.7, sal3:35.3, type:'max',  opt:'none',   yrs:4, color:'#007A33'},
+      {name:'Kristaps Porzingis',num:8, pos:'C',  sal:30.0, sal2:32.4, sal3:0,    type:'max',  opt:'player', yrs:3, color:'#007A33'},
+      {name:'Jrue Holiday',     num:4,  pos:'PG', sal:32.4, sal2:34.9, sal3:0,    type:'max',  opt:'none',   yrs:2, color:'#007A33'},
+      {name:'Al Horford',       num:42, pos:'C',  sal:26.5, sal2:0,    sal3:0,    type:'vet',  opt:'none',   yrs:1, color:'#007A33'},
+      {name:'Payton Pritchard', num:11, pos:'PG', sal:9.0,  sal2:9.7,  sal3:10.4, type:'ext',  opt:'none',   yrs:3, color:'#007A33'},
+      {name:'Derrick White',    num:9,  pos:'SG', sal:22.6, sal2:24.4, sal3:0,    type:'ext',  opt:'none',   yrs:2, color:'#007A33'},
+    ]
+  },
+  warriors:{
+    name:'Golden State Warriors', abbr:'GSW', color:'#1D428A', color2:'#FFC72C',
+    total:178.4, capSpace:-42.4, luxTax:13.1, firstApron:0.3, secondApron:0,
+    exceptions:[
+      {type:'MLE', name:'Non-Tax Mid-Level Exception', value:'$12.4M', exp:'Sep 2025'},
+      {type:'TPE', name:'Trade Exception', value:'$3.8M', exp:'Jan 2026'},
+    ],
+    timeline:[165,178,182,168,120,0],
+    roster:[
+      {name:'Stephen Curry',    num:30, pos:'PG', sal:51.9, sal2:55.8, sal3:0,    type:'max',  opt:'player', yrs:2, color:'#1D428A'},
+      {name:'Klay Thompson',    num:11, pos:'SG', sal:43.2, sal2:0,    sal3:0,    type:'max',  opt:'none',   yrs:1, color:'#1D428A'},
+      {name:'Draymond Green',   num:23, pos:'PF', sal:22.3, sal2:0,    sal3:0,    type:'vet',  opt:'none',   yrs:1, color:'#1D428A'},
+      {name:'Andrew Wiggins',   num:22, pos:'SF', sal:24.3, sal2:26.2, sal3:0,    type:'ext',  opt:'none',   yrs:2, color:'#1D428A'},
+      {name:'Jonathan Kuminga', num:0,  pos:'PF', sal:7.0,  sal2:0,    sal3:0,    type:'rook', opt:'team',   yrs:1, color:'#1D428A'},
+      {name:'Moses Moody',      num:4,  pos:'SG', sal:3.9,  sal2:6.6,  sal3:7.1,  type:'rook', opt:'team',   yrs:3, color:'#1D428A'},
+    ]
+  },
+  bucks:{
+    name:'Milwaukee Bucks', abbr:'MIL', color:'#00471B', color2:'#EEE1C6',
+    total:163.4, capSpace:-27.4, luxTax:0, firstApron:0, secondApron:0,
+    exceptions:[
+      {type:'MLE', name:'Non-Tax Mid-Level Exception', value:'$12.4M', exp:'Sep 2025'},
+      {type:'BAE', name:'Bi-Annual Exception', value:'$4.5M', exp:'Sep 2025'},
+    ],
+    timeline:[148,163,168,155,110,0],
+    roster:[
+      {name:'Giannis Antetokounmpo', num:34, pos:'PF', sal:48.8, sal2:52.6, sal3:56.9, type:'max', opt:'player', yrs:4, color:'#00471B'},
+      {name:'Damian Lillard',   num:0,  pos:'PG', sal:46.0, sal2:49.5, sal3:0,    type:'max',  opt:'none',   yrs:2, color:'#00471B'},
+      {name:'Brook Lopez',      num:11, pos:'C',  sal:14.5, sal2:0,    sal3:0,    type:'vet',  opt:'none',   yrs:1, color:'#00471B'},
+      {name:'Bobby Portis',     num:9,  pos:'PF', sal:13.1, sal2:0,    sal3:0,    type:'ext',  opt:'player', yrs:1, color:'#00471B'},
+      {name:'Khris Middleton',  num:22, pos:'SF', sal:33.4, sal2:35.9, sal3:0,    type:'max',  opt:'none',   yrs:2, color:'#00471B'},
+    ]
+  },
+  nuggets:{
+    name:'Denver Nuggets', abbr:'DEN', color:'#0E2240', color2:'#FEC524',
+    total:157.2, capSpace:-21.2, luxTax:0, firstApron:0, secondApron:0,
+    exceptions:[
+      {type:'MLE', name:'Non-Tax Mid-Level Exception', value:'$12.4M', exp:'Sep 2025'},
+    ],
+    timeline:[143,157,162,149,105,0],
+    roster:[
+      {name:'Nikola Jokic',     num:15, pos:'C',  sal:51.4, sal2:55.5, sal3:59.5, type:'max',  opt:'none',   yrs:3, color:'#0E2240'},
+      {name:'Jamal Murray',     num:27, pos:'PG', sal:31.4, sal2:33.8, sal3:0,    type:'max',  opt:'none',   yrs:2, color:'#0E2240'},
+      {name:'Michael Porter Jr.',num:1, pos:'SF', sal:30.5, sal2:32.9, sal3:35.5, type:'max',  opt:'none',   yrs:3, color:'#0E2240'},
+      {name:'Aaron Gordon',     num:50, pos:'PF', sal:20.5, sal2:22.1, sal3:0,    type:'ext',  opt:'none',   yrs:2, color:'#0E2240'},
+      {name:'Kentavious Caldwell-Pope',num:5,pos:'SG',sal:14.5,sal2:0,sal3:0,   type:'vet',  opt:'none',   yrs:1, color:'#0E2240'},
+    ]
+  }
+};
+
+const CAP_LINE   = 136.0;
+const LUX_LINE   = 165.3;
+const APR1_LINE  = 178.1;
+const APR2_LINE  = 188.9;
+const YEARS      = ['2024–25','2025–26','2026–27','2027–28','2028–29','FA'];
+
+// ══════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════
+let currentTeam = 'lakers';
+let tradeSelections = { left: [], right: [] };
+let tradeTeams = { left: 'lakers', right: 'celtics' };
+let rosterFilter = 'all';
+let queryHistory = [];
+
+// ══════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════
+function showScreen(id, btn) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-'+id).classList.add('active');
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  if(id === 'trade') renderTrade();
+  if(id === 'query') renderQueryScreen();
+  if(id === 'players') { currentPlayerName = null; renderPlayers(); }
+}
+
+function switchTeam(val) {
+  currentTeam = val;
+  document.querySelectorAll('.sidebar-team').forEach(t => t.classList.remove('active'));
+  const sideItems = document.querySelectorAll('.sidebar-team');
+  const teamKeys = ['lakers','celtics','warriors','bucks','nuggets'];
+  const idx = teamKeys.indexOf(val);
+  if(idx>=0) sideItems[idx].classList.add('active');
+  document.getElementById('teamSelect').value = val;
+  renderDashboard(); renderRoster();
+  if(document.getElementById('screen-players').classList.contains('active')){
+    currentPlayerName=null; renderPlayers();
+  }
+}
+
+function switchTeamSidebar(val, el) {
+  document.querySelectorAll('.sidebar-team').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  currentTeam = val;
+  document.getElementById('teamSelect').value = val;
+  renderDashboard(); renderRoster();
+  if(document.getElementById('screen-players').classList.contains('active')){
+    currentPlayerName=null; renderPlayers();
+  }
+}
+
+// ══════════════════════════════════════════
+// DASHBOARD
+// ══════════════════════════════════════════
+const TICKER_ITEMS = [
+  {text:'<b>LeBron James</b> (LAL) activated off injury report'},
+  {text:'<b>Giannis</b> (MIL) player option decision due <b>Jun 29</b>'},
+  {text:'<b>Jayson Tatum</b> extension talks heating up — <b>$314M</b> max'},
+  {text:'<b>Warriors</b> exploring buyout of <b>Klay Thompson</b>'},
+  {text:'<b>Jokic</b> (DEN) <b>3rd consecutive</b> MVP candidate'},
+  {text:'League salary cap projected to rise to <b>$142M</b> in 2025–26'},
+  {text:'<b>Lakers</b> $27.1M over luxury tax — Bill: <b>$47.4M</b>'},
+  {text:'Celtics exploring sign-and-trade for frontcourt depth'},
+  {text:'<b>NBA Draft Lottery</b> — May 16, 2025'},
+];
+
+function renderDashboard() {
+  const t = TEAMS[currentTeam];
+  const sorted = [...t.roster].sort((a,b)=>b.sal-a.sal);
+  const topPlayer = sorted[0];
+  const maxSalPlayer = sorted[0].sal;
+
+  // Status colour
+  let barCol = '#22C55E', barGlow = 'rgba(34,197,94,0.4)';
+  if(t.total > APR1_LINE){ barCol='#EF4444'; barGlow='rgba(239,68,68,0.4)'; }
+  else if(t.total > LUX_LINE){ barCol='#F5BC30'; barGlow='rgba(245,188,48,0.4)'; }
+  else if(t.total > CAP_LINE){ barCol='#E5173A'; barGlow='rgba(229,23,58,0.4)'; }
+
+  const overLux  = t.total > LUX_LINE;
+  const overApr1 = t.total > APR1_LINE;
+  const overApr2 = t.total > APR2_LINE;
+  const usedPct  = Math.min(98, (t.total / APR2_LINE) * 100);
+  const capPct   = (CAP_LINE  / APR2_LINE) * 100;
+  const luxPct   = (LUX_LINE  / APR2_LINE) * 100;
+  const apr1Pct  = (APR1_LINE / APR2_LINE) * 100;
+
+  // Ticker
+  const items = [...TICKER_ITEMS, ...TICKER_ITEMS]; // doubled for seamless loop
+  document.getElementById('tickerInner').innerHTML = items.map(item=>
+    `<div class="ticker-item">${item.text}</div>`).join('');
+
+  // Contract type breakdown
+  const ctCounts = {max:0,ext:0,vet:0,rook:0,min:0,two:0};
+  const ctSal    = {max:0,ext:0,vet:0,rook:0,min:0,two:0};
+  t.roster.forEach(p=>{ ctCounts[p.type]++; ctSal[p.type]+=p.sal; });
+  const ctColors = {max:'#E5173A',ext:'#F5BC30',vet:'#2855B8',rook:'#22C55E',min:'#5A6680',two:'#00DDB8'};
+
+  // Donut data — contract type by salary
+  const donutTypes = Object.entries(ctSal).filter(([,v])=>v>0);
+  const donutTotal = donutTypes.reduce((s,[,v])=>s+v,0);
+  let donutHTML = '';
+  {
+    const cx=85,cy=85,r=62,sw=22;
+    let offset = 0;
+    const circ = 2*Math.PI*r;
+    const segments = donutTypes.map(([type,sal])=>{
+      const pct  = sal/donutTotal;
+      const dash = pct*circ;
+      const gap  = circ - dash;
+      const lbl  = type.toUpperCase()+': $'+sal.toFixed(1)+'M ('+Math.round(pct*100)+'%)';
+      const styleAttr = 'transform-origin:'+cx+'px '+cy+'px;transform:rotate(-90deg);'
+        +'transition:stroke-dasharray 0.8s cubic-bezier(0.34,1.1,0.64,1);'
+        +'filter:drop-shadow(0 0 4px '+ctColors[type]+'88);cursor:pointer;';
+      const seg = '<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'"'
+        +' fill="none" stroke="'+ctColors[type]+'" stroke-width="'+sw+'"'
+        +' stroke-dasharray="'+dash+' '+gap+'"'
+        +' stroke-dashoffset="'+(-offset*circ)+'"'
+        +' style="'+styleAttr+'"'
+        +' onmouseenter="showToast(\''+lbl+'\')" />';
+      offset += pct;
+      return seg;
+    });
+    const legendHTML = donutTypes.map(([type,sal])=>`
+      <div class="donut-leg-row">
+        <div class="donut-leg-dot" style="background:${ctColors[type]};"></div>
+        <div class="donut-leg-name">${type.toUpperCase()}</div>
+        <div class="donut-leg-pct">$${sal.toFixed(0)}M</div>
+      </div>`).join('');
+
+    donutHTML = `
+      <svg class="donut-svg" viewBox="0 0 170 170" width="140" height="140">
+        <circle cx="85" cy="85" r="62" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="22"/>
+        ${segments.join('')}
+        <text x="85" y="80" text-anchor="middle" font-family="Barlow Condensed" font-size="18" font-weight="900" fill="${barCol}">$${t.total}M</text>
+        <text x="85" y="93" text-anchor="middle" font-family="DM Mono" font-size="6.5" fill="rgba(255,255,255,0.4)" letter-spacing="1">PAYROLL</text>
+      </svg>
+      <div class="donut-legend">${legendHTML}</div>`;
+  }
+
+  // SVG Timeline path
+  const tlVals = t.timeline.filter(v=>v>0);
+  const tlW = 400, tlH = 120;
+  const tlMaxV = Math.max(...tlVals, APR2_LINE);
+  const tlPoints = t.timeline.map((v,i)=>{
+    const x = (i/(t.timeline.length-1))*tlW;
+    const y = v>0 ? tlH - ((v/tlMaxV)*tlH*0.85) : tlH;
+    return {x,y,v,i};
+  });
+  const pathD = tlPoints.map((p,i)=>i===0?`M${p.x},${p.y}`:`L${p.x},${p.y}`).join(' ');
+  const areaD = `${pathD} L${tlW},${tlH} L0,${tlH} Z`;
+  const capY  = tlH - (CAP_LINE/tlMaxV)*tlH*0.85;
+  const luxY  = tlH - (LUX_LINE/tlMaxV)*tlH*0.85;
+
+  const tlDotsHTML = tlPoints.map(p=>{
+    const col = p.v>APR1_LINE?'#EF4444':p.v>LUX_LINE?'#F5BC30':p.v>CAP_LINE?'#E5173A':'#2855B8';
+    const tip = YEARS[p.i]+': '+(p.v>0?'$'+p.v+'M':'Free Agent');
+    const lbl = p.v>0?'$'+p.v:'FA';
+    return '<circle class="tl-dot" cx="'+p.x+'" cy="'+p.y+'" r="4" fill="'+col+'"'
+      +' stroke="var(--bg)" stroke-width="2"'
+      +' onmouseenter="showToast(\''+tip+'\')"'
+      +'/>'
+      +'<text x="'+p.x+'" y="'+(p.y-9)+'" text-anchor="middle" font-family="DM Mono" font-size="7" fill="rgba(255,255,255,0.4)">'+lbl+'</text>';
+  }).join('');
+
+  const tlLabels = YEARS.map((yr,i)=>{
+    const x=(i/(YEARS.length-1))*tlW;
+    const yrShort = yr.split('\u2013')[0];
+    return '<text x="'+x+'" y="'+(tlH+12)+'" text-anchor="middle" font-family="DM Mono" font-size="7" fill="rgba(255,255,255,0.3)">'+yrShort+'</text>';
+  }).join('');
+
+  const tlRefLines = [
+    {y:capY, col:'#E5173A', lbl:'CAP'},
+    {y:luxY, col:'#F5BC30', lbl:'LUX'},
+  ].map(r=>`
+    <line x1="0" y1="${r.y}" x2="${tlW}" y2="${r.y}" stroke="${r.col}" stroke-width="1" stroke-dasharray="4 4" opacity="0.4"/>
+    <text x="${tlW-2}" y="${r.y-3}" text-anchor="end" font-family="DM Mono" font-size="6" fill="${r.col}" opacity="0.7">${r.lbl}</text>
+  `).join('');
+
+  // League rank (by total payroll)
+  const allTotals = Object.values(TEAMS).map(tt=>tt.total).sort((a,b)=>b-a);
+  const rank = allTotals.indexOf(t.total)+1;
+
+  // ── Pre-build all dynamic sections (avoids nested template literal quote conflicts) ──
+
+  // Salary bars HTML
+  const maxYrs = Math.max(...sorted.slice(0,6).map(p=>p.yrs));
+  const salaryBarsHTML = sorted.slice(0,6).map((p,i)=>{
+    const yrsPct = Math.round((p.yrs/maxYrs)*100);
+    const col = p.yrs>=4?'#22C55E':p.yrs===3?'#F5BC30':p.yrs===2?'#E5173A':'#EF4444';
+    const tip = p.name+': '+p.yrs+' yr'+(p.yrs!==1?'s':'')+' remaining';
+    const salPct = ((p.sal/t.total)*100).toFixed(1)+'%';
+    return '<div class="salary-bar-row2">'
+      +'<div class="salary-bar-name2">'+p.name+'</div>'
+      +'<div class="salary-bar-track2" onclick="showToast(\''+tip+'\')" style="background:rgba(255,255,255,0.06);">'
+      +'<div class="salary-bar-fill2" style="width:'+yrsPct+'% !important;background:linear-gradient(90deg,'+col+'66,'+col+');--delay:'+i*0.1+'s;min-width:4px;"></div>'
+      +'</div>'
+      +'<div style="font-family:\'Barlow Condensed\',sans-serif;font-size:1.05rem;font-weight:800;color:var(--nba-red);min-width:46px;text-align:right;">'+salPct+'</div>'
+      +'</div>';
+  }).join('');
+
+  // Exceptions HTML
+  const exceptionsHTML = t.exceptions.map(e=>{
+    const tip = e.name+': '+e.value;
+    return '<div class="exc-row" onclick="showToast(\''+tip+'\')">'
+      +'<div class="exc-badge">'+e.type+'</div>'
+      +'<div class="exc-name">'+e.name+'</div>'
+      +'<div class="exc-val">'+e.value+'</div>'
+      +'<div class="exc-exp">'+e.exp+'</div>'
+      +'</div>';
+  }).join('');
+
+  // Contract stacked bar HTML
+  const contractSegHTML = Object.entries(ctSal).filter(([,v])=>v>0).map(([type,sal])=>{
+    const tip = type.toUpperCase()+': $'+sal.toFixed(1)+'M';
+    return '<div class="contract-seg" style="flex:'+sal+';background:'+ctColors[type]+';" onclick="showToast(\''+tip+'\')"></div>';
+  }).join('');
+  const contractLegHTML = Object.entries(ctSal).filter(([,v])=>v>0).map(([type,sal])=>{
+    return '<div class="cm-leg">'
+      +'<div class="cm-dot" style="background:'+ctColors[type]+';box-shadow:0 0 4px '+ctColors[type]+'88;"></div>'
+      +'<div class="cm-lbl">'+type.toUpperCase()+'</div>'
+      +'<div class="cm-val">&nbsp;$'+sal.toFixed(0)+'M</div>'
+      +'</div>';
+  }).join('');
+
+  // Top earner option badge
+  const earnerOptBadge = topPlayer.opt!=='none'
+    ? '<span class="option-pill opt-'+topPlayer.opt+'">'+topPlayer.opt.toUpperCase()+' OPT</span>'
+    : '';
+
+  // Build bento grid
+  document.getElementById('bentoGrid').innerHTML = `
+    <div id="dashSpotlight"></div>
+
+    <!-- HERO CAP CARD -->
+    <div class="bc bc-hero bc-animated-border bc-glow-red" style="position:relative;z-index:1;">
+      <div class="bc-label"><div class="bc-label-dot"></div>SALARY OVERVIEW · 2024–25</div>
+      <div class="hero-team-name" style="color:${t.color2||'#EEF2FF'}">${t.name}</div>
+      <div class="hero-season-tag">${t.abbr} · ${t.roster.length} PLAYERS · ${overLux?'LUXURY TAX':'UNDER TAX'}</div>
+      <div class="hero-payroll" style="color:${barCol};text-shadow:0 0 40px ${barGlow};">$${t.total}M</div>
+      <div class="hero-payroll-lbl">TOTAL PAYROLL</div>
+      <div class="threshold-bar">
+        <div class="threshold-fill" style="width:${usedPct}%;background:linear-gradient(90deg,#2855B8,${barCol});box-shadow:0 0 12px ${barGlow};"></div>
+        <div class="threshold-tick" style="left:${capPct}%;background:#E5173A;"><div class="threshold-tick-label" style="color:#E5173A;">CAP<br>$${CAP_LINE}M</div></div>
+        <div class="threshold-tick" style="left:${luxPct}%;background:#F5BC30;"><div class="threshold-tick-label" style="color:#F5BC30;">LUX<br>$${LUX_LINE}M</div></div>
+        <div class="threshold-tick" style="left:${apr1Pct}%;background:#00DDB8;"><div class="threshold-tick-label" style="color:#00DDB8;">APR1<br>$${APR1_LINE}M</div></div>
+      </div>
+      <div class="hero-pills">
+        <div class="hero-pill">
+          <div class="hero-pill-val" style="color:${t.capSpace<0?'var(--red)':'var(--green)'};">${t.capSpace>0?'+':''}$${t.capSpace}M</div>
+          <div class="hero-pill-lbl">Cap Space</div>
+        </div>
+        <div class="hero-pill">
+          <div class="hero-pill-val" style="color:${overLux?'var(--gold)':'var(--muted)'};">${overLux?'+$'+t.luxTax+'M':'Below'}</div>
+          <div class="hero-pill-lbl">Tax Bill</div>
+        </div>
+        <div class="hero-pill">
+          <div class="hero-pill-val" style="color:${overApr1?'var(--red)':'var(--teal)'};">${overApr1?'OVER':'CLEAR'}</div>
+          <div class="hero-pill-lbl">1st Apron</div>
+        </div>
+        <div class="hero-pill">
+          <div class="hero-pill-val" style="color:${overApr2?'var(--red)':'var(--teal)'};">${overApr2?'OVER':'CLEAR'}</div>
+          <div class="hero-pill-lbl">2nd Apron</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DONUT RING -->
+    <div class="bc bc-donut bc-dark bc-glow-purple">
+      <div class="bc-label"><div class="bc-label-dot" style="background:var(--purple2);"></div>CONTRACT MIX</div>
+      ${donutHTML}
+    </div>
+
+    <!-- LEAGUE RANK -->
+    <div class="bc bc-rank bc-glass bc-glow-gold" style="grid-column:span 2;">
+      <div class="bc-label"><div class="bc-label-dot" style="background:var(--gold);"></div>LEAGUE RANK</div>
+      <div class="rank-number" style="color:${rank===1?'var(--gold)':rank<=3?'var(--teal)':'var(--white)'};">
+        ${rank}<span class="rank-suffix">${rank===1?'st':rank===2?'nd':rank===3?'rd':'th'}</span>
+      </div>
+      <div class="rank-label">HIGHEST PAYROLL</div>
+      <div class="rank-change ${rank<=2?'rank-up':'rank-down'}">${rank<=2?'▲':'▼'} ${rank<=2?'Top Spender':'Mid-Range'}</div>
+    </div>
+
+    <!-- TOP EARNER -->
+    <div class="bc bc-earner bc-dark bc-glow-red">
+      <div class="bc-label"><div class="bc-label-dot"></div>TOP EARNER</div>
+      <div class="earner-wrap">
+        <div class="earner-avatar" style="background:linear-gradient(135deg,${topPlayer.color},${topPlayer.color}88);">
+          ${topPlayer.name.split(' ').map(w=>w[0]).join('').slice(0,2)}
+        </div>
+        <div>
+          <div class="earner-name">${topPlayer.name}</div>
+          <div class="earner-pos">${topPlayer.pos} · #${topPlayer.num}</div>
+          <div class="earner-sal" style="color:var(--nba-red);text-shadow:0 0 20px rgba(229,23,58,0.5);">$${topPlayer.sal}M</div>
+          <div class="earner-sal-lbl">2024–25 SALARY</div>
+          <div class="earner-type-row">
+            <span class="contract-type ct-${topPlayer.type}">${topPlayer.type.toUpperCase()}</span>
+            ${earnerOptBadge}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SALARY BARS -->
+    <div class="bc bc-salary bc-dark">
+      <div class="bc-label"><div class="bc-label-dot"></div>TOP SALARIES · BAR = YRS REMAINING</div>
+      ${salaryBarsHTML}
+    </div>
+
+    <!-- SVG TIMELINE -->
+    <div class="bc bc-timeline bc-dark">
+      <div class="bc-label"><div class="bc-label-dot" style="background:var(--teal);"></div>CAP COMMITMENTS BY YEAR</div>
+      <div class="timeline-svg-wrap">
+        <svg class="tl-svg" viewBox="0 0 400 120" preserveAspectRatio="none" height="120">
+          <defs>
+            <linearGradient id="tlGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${barCol}" stop-opacity="0.3"/>
+              <stop offset="100%" stop-color="${barCol}" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          ${tlRefLines}
+          <path d="${areaD}" fill="url(#tlGrad)"/>
+          <path d="${pathD}" fill="none" stroke="${barCol}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="filter:drop-shadow(0 0 4px ${barCol})"/>
+          ${tlDotsHTML}
+          ${tlLabels}
+        </svg>
+      </div>
+    </div>
+
+    <!-- EXCEPTIONS -->
+    <div class="bc bc-exceptions bc-glass">
+      <div class="bc-label"><div class="bc-label-dot" style="background:var(--gold);"></div>TRADE EXCEPTIONS & TOOLS</div>
+      ${exceptionsHTML}
+    </div>
+
+    <!-- CONTRACT MIX STACKED BAR -->
+    <div class="bc bc-contract-mix bc-dark bc-glow-purple">
+      <div class="bc-label"><div class="bc-label-dot" style="background:var(--purple2);"></div>SALARY BY CONTRACT TYPE</div>
+      <div class="contract-stacked">${contractSegHTML}</div>
+      <div class="contract-mix-legend">${contractLegHTML}</div>
+    </div>
+  `;
+
+  if(!document.getElementById('dashSpotlight')){
+    const sp=document.createElement('div');
+    sp.id='dashSpotlight';
+    document.getElementById('screen-dashboard').appendChild(sp);
+  }
+}
+
+function moveSpotlight(e) {
+  const sp = document.getElementById('dashSpotlight');
+  if(!sp) return;
+  const rect = document.getElementById('screen-dashboard').getBoundingClientRect();
+  sp.style.left = (e.clientX - rect.left)+'px';
+  sp.style.top  = (e.clientY - rect.top)+'px';
+}
+
+// ══════════════════════════════════════════
+// ROSTER
+// ══════════════════════════════════════════
+function renderRoster(filter) {
+  const t = TEAMS[currentTeam];
+  let players = [...t.roster];
+  const f = filter || rosterFilter;
+
+  if(f==='max')      players = players.filter(p=>p.type==='max');
+  if(f==='opt')      players = players.filter(p=>p.opt!=='none');
+  if(f==='expiring') players = players.filter(p=>p.yrs===1);
+  if(f==='rookie')   players = players.filter(p=>p.type==='rook');
+
+  players.sort((a,b)=>b.sal-a.sal);
+
+  const contractLabels = {max:'MAX',ext:'EXT',vet:'VET',rook:'ROOK',min:'MIN',two:'TWO-WAY'};
+  const contractClass  = {max:'ct-max',ext:'ct-ext',vet:'ct-vet',rook:'ct-rook',min:'ct-min',two:'ct-two'};
+  const optLabel = {team:'TEAM OPT',player:'PLAYER OPT',none:'—'};
+  const optClass = {team:'opt-team',player:'opt-player',none:'opt-none'};
+
+  document.getElementById('rosterBody').innerHTML = players.map(p=>{
+    const dots = Array.from({length:Math.min(p.yrs,5)},(_,i)=>
+      `<div class="year-dot${i>=p.yrs-1&&p.yrs<5?' future':''}"></div>`).join('');
+    const initials = p.name.split(' ').map(w=>w[0]).join('').slice(0,2);
+    return `<tr class="roster-tr" onclick="showToast('${p.name} — $${p.sal}M / ${p.type.toUpperCase()}')">
+      <td class="roster-td">
+        <div class="player-name-cell">
+          <div class="player-num">${p.num}</div>
+          <div class="player-avatar" style="background:${p.color};">${initials}</div>
+          <div class="player-name">${p.name}</div>
+        </div>
+      </td>
+      <td class="roster-td"><span class="player-pos">${p.pos}</span></td>
+      <td class="roster-td"><span class="salary-cell" style="color:${p.sal>40?'var(--nba-red)':p.sal>25?'var(--gold)':'var(--white)'};">$${p.sal}M</span></td>
+      <td class="roster-td"><span class="salary-cell" style="color:var(--muted);">${p.sal2?'$'+p.sal2+'M':'—'}</span></td>
+      <td class="roster-td"><span class="salary-cell" style="color:var(--muted2);">${p.sal3?'$'+p.sal3+'M':'—'}</span></td>
+      <td class="roster-td"><span class="contract-type ${contractClass[p.type]}">${contractLabels[p.type]}</span></td>
+      <td class="roster-td"><span class="option-pill ${optClass[p.opt]}">${optLabel[p.opt]}</span></td>
+      <td class="roster-td"><div class="years-dots">${dots}</div></td>
+    </tr>`;
+  }).join('');
+}
+
+function filterRoster(f, btn) {
+  rosterFilter = f;
+  document.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));
+  btn.classList.add('active');
+  renderRoster(f);
+}
+
+function sortRoster(col) {
+  const t = TEAMS[currentTeam];
+  t.roster.sort((a,b)=>{
+    if(col==='salary') return b.sal-a.sal;
+    if(col==='salary25') return b.sal2-a.sal2;
+    if(col==='salary26') return b.sal3-a.sal3;
+    if(col==='name') return a.name.localeCompare(b.name);
+    if(col==='pos') return a.pos.localeCompare(b.pos);
+    return 0;
+  });
+  renderRoster();
+  document.querySelectorAll('.roster-th').forEach(h=>h.classList.remove('sorted'));
+  event.target.classList.add('sorted');
+}
+
+// ══════════════════════════════════════════
+// TRADE SIMULATOR
+// ══════════════════════════════════════════
+function renderTrade() {
+  tradeSelections = { left:[], right:[] };
+  const leftTeam  = TEAMS[tradeTeams.left];
+  const rightTeam = TEAMS[tradeTeams.right];
+
+  const teamKeys = Object.keys(TEAMS);
+  const teamOpts = teamKeys.map(k=>
+    `<option value="${k}" ${k===tradeTeams.left?'selected':''}>${TEAMS[k].abbr}</option>`).join('');
+  const teamOpts2 = teamKeys.map(k=>
+    `<option value="${k}" ${k===tradeTeams.right?'selected':''}>${TEAMS[k].abbr}</option>`).join('');
+
+  document.getElementById('tradeLayout').innerHTML = `
+    <div class="trade-team-card" id="tradeLeft">
+      <div class="trade-team-header">
+        <div>
+          <select class="team-select" onchange="setTradeTeam('left',this.value)" style="margin-bottom:0.2rem;">${teamOpts}</select>
+          <div class="trade-team-name" style="color:${leftTeam.color2||'#fff'}">${leftTeam.abbr}</div>
+        </div>
+        <div class="trade-cap-delta delta-neu" id="leftDelta">$0</div>
+      </div>
+      <div id="leftPlayers">${leftTeam.roster.map(p=>tradePlayerRow(p,'left')).join('')}</div>
+    </div>
+
+    <div class="trade-arrows">
+      <div class="trade-arrow-btn" onclick="executeTrade()">⇄</div>
+      <div style="font-family:'DM Mono',monospace;font-size:0.55rem;color:var(--muted2);text-align:center;letter-spacing:0.05em;">EXECUTE</div>
+    </div>
+
+    <div class="trade-team-card" id="tradeRight">
+      <div class="trade-team-header">
+        <div>
+          <select class="team-select" onchange="setTradeTeam('right',this.value)" style="margin-bottom:0.2rem;">${teamOpts2}</select>
+          <div class="trade-team-name" style="color:${rightTeam.color2||'#fff'}">${rightTeam.abbr}</div>
+        </div>
+        <div class="trade-cap-delta delta-neu" id="rightDelta">$0</div>
+      </div>
+      <div id="rightPlayers">${rightTeam.roster.map(p=>tradePlayerRow(p,'right')).join('')}</div>
+    </div>`;
+
+  document.getElementById('tradeResult').style.display = 'none';
+}
+
+function tradePlayerRow(p, side) {
+  return `<div class="trade-player-row" id="tp-${side}-${p.num}-${p.name.replace(/\s/g,'')}" onclick="toggleTradePlayer('${side}','${p.name}',${p.sal},this)">
+    <div class="trade-check"></div>
+    <div class="trade-player-name">${p.name}</div>
+    <div class="trade-player-sal">$${p.sal}M</div>
+  </div>`;
+}
+
+function setTradeTeam(side, val) {
+  tradeTeams[side] = val;
+  tradeSelections[side] = [];
+  renderTrade();
+}
+
+function toggleTradePlayer(side, name, sal, el) {
+  el.classList.toggle('selected');
+  const idx = tradeSelections[side].findIndex(p=>p.name===name);
+  if(idx>=0) tradeSelections[side].splice(idx,1);
+  else tradeSelections[side].push({name,sal});
+  updateTradeDeltas();
+}
+
+function updateTradeDeltas() {
+  const leftOut  = tradeSelections.left.reduce((s,p)=>s+p.sal,0);
+  const rightOut = tradeSelections.right.reduce((s,p)=>s+p.sal,0);
+  const leftIn   = rightOut; const rightIn = leftOut;
+  const leftDelta  = leftIn - leftOut;
+  const rightDelta = rightIn - rightOut;
+
+  const ld = document.getElementById('leftDelta');
+  const rd = document.getElementById('rightDelta');
+  if(ld) { ld.textContent=(leftDelta>=0?'+':'')+leftDelta.toFixed(1)+'M'; ld.className='trade-cap-delta '+(leftDelta>0?'delta-neg':leftDelta<0?'delta-pos':'delta-neu'); }
+  if(rd) { rd.textContent=(rightDelta>=0?'+':'')+rightDelta.toFixed(1)+'M'; rd.className='trade-cap-delta '+(rightDelta>0?'delta-neg':rightDelta<0?'delta-pos':'delta-neu'); }
+}
+
+function executeTrade() {
+  if(!tradeSelections.left.length && !tradeSelections.right.length) {
+    showToast('Select players to trade first'); return;
+  }
+  const lt = TEAMS[tradeTeams.left];
+  const rt = TEAMS[tradeTeams.right];
+  const leftOut  = tradeSelections.left.reduce((s,p)=>s+p.sal,0);
+  const rightOut = tradeSelections.right.reduce((s,p)=>s+p.sal,0);
+
+  // NBA matching rule: within 125% + $100k, or within $5M if below cap
+  const match = Math.max(leftOut,rightOut) <= Math.min(leftOut,rightOut)*1.25 + 0.1;
+  const diff  = Math.abs(leftOut - rightOut);
+
+  let verdict, detail, verdictCol;
+  if(tradeSelections.left.length===0 || tradeSelections.right.length===0){
+    verdict='ONE-SIDED'; verdictCol='var(--gold)';
+    detail=`This is effectively a waive-and-sign scenario. ${lt.abbr} or ${rt.abbr} would need a trade exception (TPE) to absorb incoming salary without sending players back.`;
+  } else if(match){
+    verdict='TRADE LEGAL ✓'; verdictCol='var(--green)';
+    const ltNew = lt.total - leftOut + rightOut;
+    const rtNew = rt.total - rightOut + leftOut;
+    detail=`Salary differential: <strong>$${diff.toFixed(1)}M</strong> — within matching requirements. 
+    ${lt.abbr} new payroll: <strong>$${ltNew.toFixed(1)}M</strong> (${ltNew>LUX_LINE?'<span class="red">Over lux tax</span>':'<span class="green">Under lux tax</span>'}).
+    ${rt.abbr} new payroll: <strong>$${rtNew.toFixed(1)}M</strong> (${rtNew>LUX_LINE?'<span class="red">Over lux tax</span>':'<span class="green">Under lux tax</span>'}).`;
+  } else {
+    verdict='ILLEGAL TRADE ✗'; verdictCol='var(--red)';
+    detail=`Salary mismatch: <strong>$${diff.toFixed(1)}M</strong> — exceeds the 125%+$100K matching threshold. 
+    To make this trade work, ${lt.abbr} would need to add ~$${(diff*0.2).toFixed(1)}M in outgoing salary, or ${rt.abbr} needs to add filler contracts.`;
+  }
+
+  const result = document.getElementById('tradeResult');
+  result.style.display='block';
+  result.innerHTML = `
+    <div class="trade-result-title">Trade Analysis</div>
+    <div class="trade-verdict" style="color:${verdictCol};">${verdict}</div>
+    <div style="font-family:'DM Mono',monospace;font-size:0.62rem;color:var(--muted);margin-bottom:0.5rem;">
+      ${lt.abbr} sends: ${tradeSelections.left.map(p=>p.name).join(', ')||'Nothing'} ($${leftOut.toFixed(1)}M) ↔ 
+      ${rt.abbr} sends: ${tradeSelections.right.map(p=>p.name).join(', ')||'Nothing'} ($${rightOut.toFixed(1)}M)
+    </div>
+    <div class="trade-detail">${detail}</div>`;
+  result.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+// ══════════════════════════════════════════
+// CAP IQ (QUERY)
+// ══════════════════════════════════════════
+const SUGGESTIONS = [
+  "What's the Lakers' cap space if LeBron opts out?",
+  "Who are the top 5 highest paid players in the league?",
+  "Is the Celtics trade legal if they swap Tatum for Giannis?",
+  "What happens to the Warriors if Curry retires?",
+  "Which teams are over the second apron?",
+  "How much luxury tax do the Bucks owe?",
+  "Who has the most expiring contracts?",
+];
+
+const QUERY_RESPONSES = {
+  default: (q) => {
+    const t = TEAMS[currentTeam];
+    return `Based on ${t.name}'s current cap situation ($${t.total}M total payroll), this query requires deeper analysis. ${t.name} currently ${t.total>LUX_LINE?`owe <strong>$${t.luxTax}M in luxury tax</strong>`:'are below the luxury tax line'}. Their largest contract is <strong>${t.roster.sort((a,b)=>b.sal-a.sal)[0].name} at $${t.roster.sort((a,b)=>b.sal-a.sal)[0].sal}M</strong>.`;
+  },
+  lebron: () => {
+    const t = TEAMS.lakers;
+    const noLebron = t.total - 47.6;
+    const space = CAP_LINE - noLebron;
+    return `If LeBron exercises his <span class="highlight">$51.4M player option for 2025–26</span>, the Lakers remain $${(noLebron+51.4-CAP_LINE).toFixed(1)}M over the cap with no exceptions available to add meaningful pieces. <br><br>If LeBron <strong class="highlight">declines his option</strong>, the Lakers' payroll drops to <strong>$${noLebron.toFixed(1)}M</strong> — creating <span class="green"><strong>$${space.toFixed(1)}M in cap space</strong></span>. Combined with renouncing their exceptions, they could theoretically clear up to $${(space+12.4).toFixed(1)}M to offer LeBron a new max contract while also signing a free agent. However, this is almost certainly used to re-sign LeBron at a higher rate — he would qualify for a <span class="highlight">$62M+ max extension</span> as a player with 10+ years experience.`;
+  },
+  topplayers: () => {
+    const allPlayers = Object.values(TEAMS).flatMap(t=>t.roster.map(p=>({...p,team:t.abbr})));
+    const top5 = allPlayers.sort((a,b)=>b.sal-a.sal).slice(0,5);
+    return `The 5 highest-paid players in the NBA for 2024–25:<br><br>${top5.map((p,i)=>`<strong>${i+1}. ${p.name}</strong> (${p.team}) — <span class="highlight">$${p.sal}M</span>`).join('<br>')}`;
+  },
+  tatumgiannis: () => {
+    const tatum = TEAMS.celtics.roster.find(p=>p.name==='Jayson Tatum');
+    const giannis = TEAMS.bucks.roster.find(p=>p.name==='Giannis Antetokounmpo');
+    const diff = Math.abs(tatum.sal - giannis.sal);
+    const matchThreshold = Math.min(tatum.sal, giannis.sal) * 1.25 + 0.1;
+    const legal = Math.max(tatum.sal, giannis.sal) <= matchThreshold;
+    return `A Tatum–Giannis swap:<br><br>
+      Celtics send: <strong>Jayson Tatum — $${tatum.sal}M</strong><br>
+      Bucks send: <strong>Giannis Antetokounmpo — $${giannis.sal}M</strong><br><br>
+      Salary differential: <span class="highlight">$${diff.toFixed(1)}M</span>. Matching threshold: $${matchThreshold.toFixed(1)}M.<br><br>
+      <span class="${legal?'green':'red'}"><strong>This trade is ${legal?'LEGAL ✓':'ILLEGAL ✗'}</strong></span>. ${!legal?`The gap exceeds the 125%+$100K matching rule by <span class="red">$${(diff-matchThreshold+tatum.sal*0.25).toFixed(1)}M</span>. To make it work, Milwaukee would need to include filler contracts worth ~$${(diff-matchThreshold+tatum.sal*0.25+0.5).toFixed(1)}M (e.g. Brook Lopez + Bobby Portis).`:'Both teams would remain over the luxury tax line.'}`;
+  },
+  warriors: () => {
+    const t = TEAMS.warriors;
+    const noCurry = t.total - 51.9;
+    return `If Stephen Curry retires and waives his $51.9M contract, the Warriors' payroll drops to <strong>$${noCurry.toFixed(1)}M</strong> — still <span class="red">$${(noCurry-CAP_LINE).toFixed(1)}M over the salary cap</span> due to Klay and Draymond's deals. <br><br>However, they would drop <span class="green">below the luxury tax line</span>, saving an estimated <strong>$${(t.luxTax).toFixed(0)}M+ in tax payments</strong>. This also unlocks their <span class="highlight">Non-Tax MLE ($12.4M)</span> to sign a replacement starter. The Warriors would have significant roster flexibility heading into the 2025 offseason.`;
+  },
+  apron: () => {
+    const teams = Object.entries(TEAMS).filter(([,t])=>t.total>APR2_LINE);
+    const apr1teams = Object.entries(TEAMS).filter(([,t])=>t.total>APR1_LINE&&t.total<=APR2_LINE);
+    return `Teams over the <span class="highlight">Second Apron ($${APR2_LINE}M)</span>:<br><br>${teams.length?teams.map(([,t])=>`<span class="red"><strong>${t.name}: $${t.total}M</strong></span>`).join('<br>'):'<span class="green">None of the selected teams are over the second apron.</span>'}<br><br>Teams over the <strong>First Apron ($${APR1_LINE}M)</strong>:<br>${apr1teams.length?apr1teams.map(([,t])=>`<span style="color:var(--gold)"><strong>${t.name}: $${t.total}M</strong></span>`).join('<br>'):'None in this dataset.'}`;
+  },
+  luxurytax: () => {
+    const t = TEAMS.bucks;
+    const tax = t.total - LUX_LINE;
+    // NBA luxury tax is progressive, rough estimate
+    const estTax = tax > 0 ? (tax * 1.75).toFixed(1) : 0;
+    return `The Milwaukee Bucks' payroll sits at <strong>$${t.total}M</strong>, which is <span class="${t.total>LUX_LINE?'red':'green'}">${t.total>LUX_LINE?`$${(t.total-LUX_LINE).toFixed(1)}M over`:'below'} the luxury tax line ($${LUX_LINE}M)</span>.<br><br>${t.total>LUX_LINE?`Estimated tax bill: <strong class="highlight">~$${estTax}M</strong> (NBA luxury tax is progressive — first $5M over is taxed at $1.50/dollar, increasing to $3.75/dollar for each additional bracket). The Bucks' largest contracts are Giannis ($${TEAMS.bucks.roster.find(p=>p.name.includes('Giannis')).sal}M) and Lillard ($${TEAMS.bucks.roster.find(p=>p.name.includes('Lillard')).sal}M) — their core duo alone accounts for $${(TEAMS.bucks.roster.find(p=>p.name.includes('Giannis')).sal+TEAMS.bucks.roster.find(p=>p.name.includes('Lillard')).sal).toFixed(1)}M.`:'No luxury tax is owed.'}`;
+  },
+  expiring: () => {
+    const all = Object.values(TEAMS).flatMap(t=>t.roster.filter(p=>p.yrs===1).map(p=>({...p,team:t.abbr,teamColor:t.color})));
+    all.sort((a,b)=>b.sal-a.sal);
+    return `Players on expiring contracts heading into free agency (top earners):<br><br>${all.slice(0,8).map(p=>`<strong>${p.name}</strong> (<span style="color:${p.teamColor}">${p.team}</span>) — <span class="highlight">$${p.sal}M</span>${p.opt!=='none'?' ['+p.opt.toUpperCase()+' OPT]':''}`).join('<br>')}`;
+  }
+};
+
+function renderQueryScreen() {
+  document.getElementById('suggButtons').innerHTML = SUGGESTIONS.map(s=>
+    `<button class="sugg-btn" onclick="askQuery('${s.replace(/'/g,"\\'")}')">
+      ${s}
+    </button>`).join('');
+  renderQueryHistory();
+}
+
+function renderQueryHistory() {
+  document.getElementById('queryHistory').innerHTML = queryHistory.map(q=>`
+    <div class="query-bubble">
+      <div class="query-q">${q.question}</div>
+      <div class="query-a">${q.answer}</div>
+    </div>`).join('');
+}
+
+function handleQueryKey(e) {
+  if(e.key==='Enter') runQuery();
+}
+
+function runQuery() {
+  const input = document.getElementById('queryInput');
+  const q = input.value.trim();
+  if(!q) return;
+  askQuery(q);
+  input.value='';
+}
+
+function askQuery(q) {
+  // Switch to query screen
+  showScreen('query', document.querySelector('.tab-btn:last-child'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>{ if(b.textContent==='Cap IQ') b.classList.add('active'); });
+
+  const ql = q.toLowerCase();
+  let answer;
+  if(ql.includes('lebron')&&ql.includes('opt')) answer = QUERY_RESPONSES.lebron();
+  else if(ql.includes('top')&&ql.includes('paid')||ql.includes('highest')) answer = QUERY_RESPONSES.topplayers();
+  else if(ql.includes('tatum')&&ql.includes('giannis')) answer = QUERY_RESPONSES.tatumgiannis();
+  else if(ql.includes('warrior')&&ql.includes('curry')) answer = QUERY_RESPONSES.warriors();
+  else if(ql.includes('second apron')||ql.includes('apron')) answer = QUERY_RESPONSES.apron();
+  else if(ql.includes('luxury')&&ql.includes('bucks')) answer = QUERY_RESPONSES.luxurytax();
+  else if(ql.includes('expiring')) answer = QUERY_RESPONSES.expiring();
+  else answer = QUERY_RESPONSES.default(q);
+
+  queryHistory.unshift({question:q, answer});
+  if(queryHistory.length>10) queryHistory.pop();
+  renderQueryHistory();
+  document.getElementById('queryInput').value = '';
+  document.getElementById('queryHistory').scrollTop = 0;
+}
+
+// ══════════════════════════════════════════
+// TOAST
+// ══════════════════════════════════════════
+let toastT;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(()=>t.classList.remove('show'), 2400);
+}
+
+// ══════════════════════════════════════════
+// PLAYERS SCREEN
+// ══════════════════════════════════════════
+
+// Extra per-player data: stats + bio + game log
+const PLAYER_EXTRA = {
+  'LeBron James':      { ppg:25.7, rpg:7.3, apg:8.1, fg:54.0, tpg:1.3, height:"6'9\"", weight:'250 lbs', age:40, country:'🇺🇸 USA', exp:'21 yrs', accolades:'4× NBA Champion · 4× MVP',
+    games:[
+      {opp:'GSW',date:'Mar 10',pts:32,reb:8,ast:9,fg:58,result:'W',score:'118-104'},
+      {opp:'BOS',date:'Mar 7', pts:28,reb:6,ast:11,fg:51,result:'L',score:'109-114'},
+      {opp:'MIL',date:'Mar 4', pts:24,reb:9,ast:7, fg:47,result:'W',score:'121-108'},
+      {opp:'DEN',date:'Mar 1', pts:38,reb:5,ast:8, fg:62,result:'W',score:'115-110'},
+      {opp:'PHX',date:'Feb 28',pts:19,reb:7,ast:12,fg:44,result:'W',score:'112-99'},
+    ]},
+  'Anthony Davis':     { ppg:26.4, rpg:12.6, apg:3.2, fg:56.1, tpg:0.8, height:"6'10\"", weight:'253 lbs', age:31, country:'🇺🇸 USA', exp:'12 yrs', accolades:'NBA Champion 2020 · All-Star 9×',
+    games:[
+      {opp:'GSW',date:'Mar 10',pts:31,reb:14,ast:2,fg:61,result:'W',score:'118-104'},
+      {opp:'BOS',date:'Mar 7', pts:22,reb:11,ast:3,fg:48,result:'L',score:'109-114'},
+      {opp:'MIL',date:'Mar 4', pts:29,reb:15,ast:4,fg:58,result:'W',score:'121-108'},
+      {opp:'DEN',date:'Mar 1', pts:24,reb:10,ast:2,fg:53,result:'W',score:'115-110'},
+      {opp:'PHX',date:'Feb 28',pts:28,reb:13,ast:3,fg:55,result:'W',score:'112-99'},
+    ]},
+  'Austin Reaves':     { ppg:15.9, rpg:4.1, apg:5.2, fg:47.2, tpg:1.1, height:"6'5\"", weight:'206 lbs', age:26, country:'🇺🇸 USA', exp:'3 yrs', accolades:'NBA Champion 2020 (bench)',
+    games:[
+      {opp:'GSW',date:'Mar 10',pts:18,reb:4,ast:6,fg:50,result:'W',score:'118-104'},
+      {opp:'BOS',date:'Mar 7', pts:12,reb:3,ast:5,fg:41,result:'L',score:'109-114'},
+      {opp:'MIL',date:'Mar 4', pts:21,reb:5,ast:7,fg:54,result:'W',score:'121-108'},
+      {opp:'DEN',date:'Mar 1', pts:14,reb:4,ast:4,fg:45,result:'W',score:'115-110'},
+      {opp:'PHX',date:'Feb 28',pts:16,reb:3,ast:6,fg:49,result:'W',score:'112-99'},
+    ]},
+  'Jayson Tatum':      { ppg:28.2, rpg:8.1, apg:4.9, fg:47.1, tpg:2.9, height:"6'8\"", weight:'210 lbs', age:26, country:'🇺🇸 USA', exp:'7 yrs', accolades:'NBA Champion 2024 · All-Star 6×',
+    games:[
+      {opp:'LAL',date:'Mar 7', pts:34,reb:9,ast:5,fg:52,result:'W',score:'114-109'},
+      {opp:'MIL',date:'Mar 5', pts:28,reb:7,ast:6,fg:48,result:'W',score:'122-111'},
+      {opp:'DEN',date:'Mar 2', pts:22,reb:8,ast:4,fg:43,result:'L',score:'108-115'},
+      {opp:'GSW',date:'Feb 28',pts:41,reb:10,ast:3,fg:58,result:'W',score:'128-117'},
+      {opp:'PHX',date:'Feb 25',pts:26,reb:6,ast:7,fg:46,result:'W',score:'119-103'},
+    ]},
+  'Jaylen Brown':      { ppg:23.4, rpg:5.5, apg:3.6, fg:48.8, tpg:2.1, height:"6'6\"", weight:'223 lbs', age:28, country:'🇺🇸 USA', exp:'8 yrs', accolades:'NBA Champion 2024 · Finals MVP',
+    games:[
+      {opp:'LAL',date:'Mar 7', pts:27,reb:6,ast:4,fg:54,result:'W',score:'114-109'},
+      {opp:'MIL',date:'Mar 5', pts:24,reb:5,ast:3,fg:50,result:'W',score:'122-111'},
+      {opp:'DEN',date:'Mar 2', pts:18,reb:4,ast:4,fg:41,result:'L',score:'108-115'},
+      {opp:'GSW',date:'Feb 28',pts:31,reb:7,ast:2,fg:56,result:'W',score:'128-117'},
+      {opp:'PHX',date:'Feb 25',pts:22,reb:5,ast:5,fg:47,result:'W',score:'119-103'},
+    ]},
+  'Stephen Curry':     { ppg:26.8, rpg:4.6, apg:6.1, fg:42.7, tpg:3.2, height:"6'3\"", weight:'185 lbs', age:36, country:'🇺🇸 USA', exp:'15 yrs', accolades:'4× Champion · 2× MVP · Finals MVP',
+    games:[
+      {opp:'LAL',date:'Mar 10',pts:28,reb:5,ast:8,fg:44,result:'L',score:'104-118'},
+      {opp:'BOS',date:'Mar 8', pts:35,reb:4,ast:7,fg:48,result:'L',score:'117-128'},
+      {opp:'MIL',date:'Mar 5', pts:31,reb:3,ast:9,fg:46,result:'W',score:'124-116'},
+      {opp:'DEN',date:'Mar 3', pts:22,reb:5,ast:6,fg:39,result:'L',score:'109-118'},
+      {opp:'PHX',date:'Feb 28',pts:40,reb:4,ast:8,fg:52,result:'W',score:'131-120'},
+    ]},
+  'Giannis Antetokounmpo':{ ppg:32.1, rpg:11.8, apg:6.2, fg:60.2, tpg:3.4, height:"6'11\"", weight:'242 lbs', age:30, country:'🇬🇷 Greece', exp:'11 yrs', accolades:'2× MVP · Champion · DPOY · Finals MVP',
+    games:[
+      {opp:'LAL',date:'Mar 9', pts:38,reb:13,ast:7,fg:64,result:'W',score:'128-115'},
+      {opp:'BOS',date:'Mar 5', pts:31,reb:11,ast:5,fg:58,result:'L',score:'111-122'},
+      {opp:'GSW',date:'Mar 5', pts:35,reb:14,ast:6,fg:62,result:'L',score:'116-124'},
+      {opp:'DEN',date:'Mar 1', pts:29,reb:10,ast:8,fg:55,result:'W',score:'119-112'},
+      {opp:'PHX',date:'Feb 27',pts:42,reb:15,ast:5,fg:66,result:'W',score:'135-121'},
+    ]},
+  'Nikola Jokic':      { ppg:29.3, rpg:13.1, apg:10.4, fg:58.6, tpg:3.1, height:"6'11\"", weight:'284 lbs', age:29, country:'🇷🇸 Serbia', exp:'9 yrs', accolades:'3× MVP · 2× Champion · 2× Finals MVP',
+    games:[
+      {opp:'LAL',date:'Mar 8', pts:26,reb:14,ast:11,fg:57,result:'W',score:'115-110'},
+      {opp:'BOS',date:'Mar 6', pts:32,reb:12,ast:9,fg:60,result:'W',score:'115-108'},
+      {opp:'MIL',date:'Mar 3', pts:28,reb:11,ast:13,fg:55,result:'L',score:'112-119'},
+      {opp:'GSW',date:'Mar 3', pts:35,reb:15,ast:8,fg:63,result:'W',score:'118-109'},
+      {opp:'PHX',date:'Feb 28',pts:31,reb:12,ast:11,fg:59,result:'W',score:'122-110'},
+    ]},
+};
+
+// stat label colours for radar
+const RADAR_COLORS = ['#E5173A','#F5BC30','#7C3AED','#00DDB8','#2855B8'];
+const RADAR_LABELS = ['PPG','RPG','APG','FG%','TP/G'];
+
+let currentPlayerTeam = 'lakers';
+let currentPlayerName = null;
+
+function renderPlayers() {
+  const t = TEAMS[currentTeam];
+  currentPlayerTeam = currentTeam;
+  const firstPlayer = t.roster[0];
+  currentPlayerName = currentPlayerName && t.roster.find(p=>p.name===currentPlayerName)
+    ? currentPlayerName : firstPlayer.name;
+
+  // Picker pills
+  document.getElementById('playerPicker').innerHTML =
+    t.roster.map(p => `
+      <div class="picker-pill ${p.name===currentPlayerName?'active':''}"
+           onclick="selectPlayer('${p.name.replace(/'/g,"\\'")}')">
+        <span class="picker-pill-num">${p.num}</span>
+        <span class="picker-pill-name">${p.name.split(' ').pop()}</span>
+      </div>`).join('');
+
+  renderPlayerProfile(currentPlayerName);
+}
+
+function selectPlayer(name) {
+  currentPlayerName = name;
+  renderPlayers();
+}
+
+function renderPlayerProfile(name) {
+  const t = TEAMS[currentTeam];
+  const player = t.roster.find(p => p.name === name);
+  if (!player) return;
+  const extra = PLAYER_EXTRA[name] || {
+    ppg:14.2, rpg:4.1, apg:3.2, fg:46.0, tpg:1.2,
+    height:"6'4\"", weight:'210 lbs', age:26, country:'🇺🇸 USA', exp:'3 yrs', accolades:'—',
+    games:[
+      {opp:'OPP',date:'Mar 10',pts:14,reb:4,ast:3,fg:46,result:'W',score:'110-102'},
+      {opp:'OPP',date:'Mar 7', pts:18,reb:5,ast:2,fg:50,result:'L',score:'98-106'},
+      {opp:'OPP',date:'Mar 4', pts:11,reb:3,ast:4,fg:42,result:'W',score:'115-108'},
+    ]
+  };
+
+  const contractLabels = {max:'MAX',ext:'EXT',vet:'VET',rook:'ROOK',min:'MIN',two:'TWO-WAY'};
+  const contractClass  = {max:'ct-max',ext:'ct-ext',vet:'ct-vet',rook:'ct-rook',min:'ct-min',two:'ct-two'};
+
+  // Radar chart SVG
+  const radarStats = [extra.ppg, extra.rpg, extra.apg, extra.fg, extra.tpg];
+  const radarMax   = [40, 16, 12, 70, 5];
+  const cx = 80, cy = 80, r = 60;
+  const angles = radarStats.map((_,i) => (i/radarStats.length)*2*Math.PI - Math.PI/2);
+  const points = radarStats.map((val,i) => {
+    const pct = Math.min(val/radarMax[i], 1);
+    const x = cx + r*pct*Math.cos(angles[i]);
+    const y = cy + r*pct*Math.sin(angles[i]);
+    return `${x},${y}`;
+  });
+  // grid rings
+  const rings = [0.25,0.5,0.75,1.0].map(pct => {
+    const pts = angles.map(a => `${cx+r*pct*Math.cos(a)},${cy+r*pct*Math.sin(a)}`).join(' ');
+    return `<polygon points="${pts}" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>`;
+  }).join('');
+  // axis lines
+  const axes = angles.map(a =>
+    `<line x1="${cx}" y1="${cy}" x2="${cx+r*Math.cos(a)}" y2="${cy+r*Math.sin(a)}" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>`
+  ).join('');
+  // stat label positions
+  const labelOffset = 18;
+  const statLabels = RADAR_LABELS.map((lbl,i) => {
+    const x = cx + (r+labelOffset)*Math.cos(angles[i]);
+    const y = cy + (r+labelOffset)*Math.sin(angles[i]);
+    return `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle"
+      font-family="DM Mono" font-size="7" fill="rgba(255,255,255,0.45)" letter-spacing="0.5">${lbl}</text>`;
+  }).join('');
+
+  const radarSVG = `
+    <svg viewBox="0 0 160 160" width="160" height="160">
+      ${rings}${axes}
+      <polygon points="${points.join(' ')}"
+        fill="rgba(229,23,58,0.18)" stroke="#E5173A" stroke-width="1.5"
+        stroke-linejoin="round"/>
+      ${points.map((pt,i) => {
+        const [x,y] = pt.split(',');
+        return `<circle cx="${x}" cy="${y}" r="3" fill="${RADAR_COLORS[i]}" stroke="none"/>`;
+      }).join('')}
+      ${statLabels}
+    </svg>`;
+
+  document.getElementById('playerProfileContent').innerHTML = `
+    <div class="player-hero">
+      <div class="player-hero-bg" style="background:linear-gradient(160deg, ${player.color}dd 0%, ${player.color}88 50%, #07080F 100%);"></div>
+      <div class="player-hero-mesh"></div>
+      <div class="player-hero-noise"></div>
+      <div class="player-bg-number">${player.num}</div>
+
+      <div class="player-silhouette">
+        <div class="sil-head"></div>
+        <div class="sil-body"><div class="sil-jersey-num">${player.num}</div></div>
+      </div>
+
+      <div class="player-hero-info">
+        <div class="player-team-badge">
+          <span style="width:6px;height:6px;border-radius:50%;background:${player.color};display:inline-block;"></span>
+          ${t.name}
+        </div>
+        <div class="player-num-large">#${player.num}</div>
+        <div class="player-name-large">${name}</div>
+        <div class="player-pos-badge">${player.pos}</div>
+
+        <div class="player-quick-stats">
+          <div class="pqs-item"><div class="pqs-val">${extra.ppg}</div><div class="pqs-lbl">PPG</div></div>
+          <div class="pqs-item"><div class="pqs-val">${extra.rpg}</div><div class="pqs-lbl">RPG</div></div>
+          <div class="pqs-item"><div class="pqs-val">${extra.apg}</div><div class="pqs-lbl">APG</div></div>
+          <div class="pqs-item"><div class="pqs-val">${extra.fg}%</div><div class="pqs-lbl">FG%</div></div>
+        </div>
+
+        <div class="player-contract-strip">
+          <div class="pcs-label">Current Contract</div>
+          <div class="pcs-val">$${player.sal}M</div>
+          <span class="pcs-type contract-type ${contractClass[player.type]}">${contractLabels[player.type]}</span>
+          <div style="font-family:'DM Mono',monospace;font-size:0.62rem;color:var(--muted);">${player.yrs}yr${player.yrs!==1?'s':''} left</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="player-right">
+      <div class="card-title" style="font-family:'Barlow Condensed';font-size:0.82rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);">
+        Player <span style="color:var(--nba-red);">Profile</span>
+      </div>
+
+      <div class="bio-grid">
+        <div class="bio-card"><div class="bio-card-label">Height</div><div class="bio-card-val">${extra.height}</div></div>
+        <div class="bio-card"><div class="bio-card-label">Weight</div><div class="bio-card-val">${extra.weight}</div></div>
+        <div class="bio-card"><div class="bio-card-label">Age</div><div class="bio-card-val">${extra.age}</div></div>
+        <div class="bio-card"><div class="bio-card-label">Country</div><div class="bio-card-val" style="font-size:0.9rem;">${extra.country}</div></div>
+        <div class="bio-card"><div class="bio-card-label">Experience</div><div class="bio-card-val">${extra.exp}</div></div>
+        <div class="bio-card"><div class="bio-card-label">Accolades</div><div class="bio-card-val" style="font-size:0.65rem;font-family:'DM Mono';line-height:1.3;color:var(--gold);">${extra.accolades}</div></div>
+      </div>
+
+      <div class="radar-card">
+        <div class="card-title" style="font-family:'Barlow Condensed';font-size:0.8rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:0.75rem;">
+          Stat <span style="color:var(--purple2);">Radar</span>
+        </div>
+        <div class="radar-wrap">
+          <div class="radar-labels">
+            ${RADAR_LABELS.map((lbl,i) => `
+              <div class="radar-label-row">
+                <div class="radar-label-dot" style="background:${RADAR_COLORS[i]};box-shadow:0 0 5px ${RADAR_COLORS[i]}88;"></div>
+                <div class="radar-label-name">${lbl}</div>
+                <div class="radar-label-val">${radarStats[i]}${lbl==='FG%'?'%':''}</div>
+              </div>`).join('')}
+          </div>
+          ${radarSVG}
+        </div>
+      </div>
+
+      <div class="game-log-card">
+        <div class="card-title" style="font-family:'Barlow Condensed';font-size:0.8rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:0.75rem;">
+          Recent <span style="color:var(--gold);">Games</span>
+        </div>
+        <table class="game-log-table">
+          <thead>
+            <tr>
+              <th class="gl-th">Date</th>
+              <th class="gl-th">Opp</th>
+              <th class="gl-th">Score</th>
+              <th class="gl-th">W/L</th>
+              <th class="gl-th">PTS</th>
+              <th class="gl-th">REB</th>
+              <th class="gl-th">AST</th>
+              <th class="gl-th">FG%</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${extra.games.map(g => `
+              <tr class="gl-tr" onclick="showToast('${name} vs ${g.opp}: ${g.pts}pts ${g.reb}reb ${g.ast}ast')">
+                <td class="gl-td" style="color:var(--muted);font-family:'DM Mono';font-size:0.68rem;">${g.date}</td>
+                <td class="gl-td gl-opp">vs ${g.opp}</td>
+                <td class="gl-td" style="font-family:'DM Mono';font-size:0.72rem;">${g.score}</td>
+                <td class="gl-td"><span class="gl-result-${g.result.toLowerCase()}">${g.result}</span></td>
+                <td class="gl-td gl-stat-highlight">${g.pts}</td>
+                <td class="gl-td">${g.reb}</td>
+                <td class="gl-td">${g.ast}</td>
+                <td class="gl-td" style="font-family:'DM Mono';font-size:0.72rem;color:${g.fg>=55?'var(--green)':g.fg>=45?'var(--white)':'var(--red)'};">${g.fg}%</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+// ══════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════
+renderDashboard();
+renderRoster();
+renderQueryScreen();
+</script>
+</body>
+</html>
